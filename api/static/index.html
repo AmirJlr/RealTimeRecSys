@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-time Recommendations</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white p-8">
+    <div class="max-w-6xl mx-auto">
+        <header class="flex justify-between items-center mb-8">
+            <h1 class="text-3xl font-bold text-blue-400">Live Recommendations</h1>
+            <div id="status" class="px-4 py-2 rounded bg-green-600 text-sm">Last Window: Loading...</div>
+        </header>
+
+        <div class="overflow-hidden rounded-lg border border-gray-700 shadow-lg">
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-gray-800 text-gray-400 uppercase text-sm">
+                    <tr>
+                        <th class="p-4">Rank</th>
+                        <th class="p-4">Item ID</th>
+                        <th class="p-4">Category</th>
+                        <th class="p-4">Score</th>
+                        <th class="p-4">Events</th>
+                        <th class="p-4">Avg Rating</th>
+                    </tr>
+                </thead>
+                <tbody id="table-body" class="divide-y divide-gray-800">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function fetchData() {
+            try {
+                const response = await fetch('/recommendations?limit=15');
+                const result = await response.json();
+                
+                const tableBody = document.getElementById('table-body'); // Ensure this ID matches your <tbody>
+                const statusElement = document.getElementById('status');
+
+                // 1. Check if data exists
+                if (!result.data || result.data.length === 0) {
+                    statusElement.innerText = "Waiting for Spark data...";
+                    statusElement.className = "px-4 py-2 rounded bg-yellow-600 text-sm";
+                    return;
+                }
+
+                // 2. Update Status and Timestamp
+                const windowTime = new Date(result.window_end).toLocaleTimeString([], {
+                    hour: '2-digit', 
+                    minute: '2-digit', 
+                    second: '2-digit'
+                });
+                statusElement.innerText = `Last Window: ${windowTime}`;
+                statusElement.className = "px-4 py-2 rounded bg-green-600 text-sm";
+
+                // 3. Render Table Rows (Clear and Replace)
+                // We use .map().join('') for better performance than += in a loop
+                tableBody.innerHTML = result.data.map((item, index) => `
+                    <tr class="hover:bg-gray-800 transition-colors border-b border-gray-800 last:border-0">
+                        <td class="p-4 font-bold text-blue-400">#${index + 1}</td>
+                        <td class="p-4 font-medium text-gray-200">${item.item_id}</td>
+                        <td class="p-4">
+                            <span class="bg-gray-700 text-gray-300 px-2 py-1 rounded text-xs uppercase tracking-wider">
+                                ${item.item_category || 'N/A'}
+                            </span>
+                        </td>
+                        <td class="p-4 font-mono text-emerald-400">${item.total_score.toFixed(2)}</td>
+                        <td class="p-4 text-gray-400">${item.event_count}</td>
+                        <td class="p-4 text-yellow-500 font-semibold">${item.avg_rating.toFixed(1)} ★</td>
+                    </tr>
+                `).join('');
+
+            } catch (err) {
+                console.error("Error fetching data:", err);
+                const statusElement = document.getElementById('status');
+                statusElement.innerText = "Connection Error";
+                statusElement.className = "px-4 py-2 rounded bg-red-600 text-sm";
+            }
+        }
+
+        // Initial fetch
+        fetchData();
+
+        // Auto-refresh every 10 seconds to match Spark micro-batches
+        const refreshInterval = setInterval(fetchData, 10000);
+
+        // Clean up interval if page is hidden (Optional optimization)
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) {
+                clearInterval(refreshInterval);
+            } else {
+                fetchData();
+                setInterval(fetchData, 10000);
+            }
+        });
+    </script>
+</body>
+</html>

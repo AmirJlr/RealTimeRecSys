@@ -1,0 +1,7 @@
+{"timestamp":"2026-01-01T04:12:09.057593","level":"info","event":"DAG bundles loaded: dags-folder","logger":"airflow.dag_processing.bundles.manager.DagBundlesManager"}
+{"timestamp":"2026-01-01T04:12:09.060151","level":"info","event":"Filling up the DagBag from /opt/airflow/dags/recommender_maintenance.py","logger":"airflow.models.dagbag.DagBag"}
+{"timestamp":"2026-01-01T04:12:12.018788","level":"warning","event":"Using Connection.get_connection_from_secrets from `airflow.models` is deprecated.Please use `get` on Connection from sdk(`airflow.sdk.Connection`) instead","category":"DeprecationWarning","filename":"/home/airflow/.local/lib/python3.12/site-packages/airflow/models/connection.py","lineno":471,"logger":"py.warnings"}
+{"timestamp":"2026-01-01T04:12:12.045618","level":"info","event":"Connection Retrieved 'postgres_rec'","logger":"airflow.hooks.base"}
+{"timestamp":"2026-01-01T04:12:12.066101","level":"info","event":"Running statement: \n            DELETE FROM recommendations\n            WHERE window_end < NOW() - INTERVAL '1 hour';\n        , parameters: None","logger":"airflow.task.hooks.airflow.providers.postgres.hooks.postgres.PostgresHook"}
+{"timestamp":"2026-01-01T04:12:12.085601","level":"info","event":"Rows affected: 0","logger":"airflow.task.hooks.airflow.providers.postgres.hooks.postgres.PostgresHook"}
+{"timestamp":"2026-01-01T04:12:12.087142","level":"info","event":"Done. Returned value was: None","logger":"airflow.task.operators.airflow.providers.standard.decorators.python._PythonDecoratedOperator"}
