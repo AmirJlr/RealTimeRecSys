@@ -1,5 +1,6 @@
 # Python
 __pycache__/
+**/__pycache__/** 
 *.py[cod]
 *$py.class
 *.so
@@ -46,9 +47,20 @@ airflow/*.db
 airflow/*.pid
 airflow/*.cfg.lock
 airflow/webserver_config.py
+airflow/airflow-webserver.pid
+airflow/standalone_admin_password.txt
 
-# Kafka
-*.log
+# Kafka / Redpanda Data
+kafka-data/
+redpanda-data/
+
+# Spark
+spark/data/
+spark/logs/
+spark/work/
+spark/warehouse/
+metastore_db/
+derby.log
 
 # Database
 *.db
@@ -58,9 +70,10 @@ airflow/webserver_config.py
 # Docker
 *.pid
 
-# Logs
+# Logs (General)
 logs/
 *.log
+**/*.log
 
 # Pytest
 .pytest_cache/
@@ -68,7 +81,8 @@ logs/
 htmlcov/
 
 # Jupyter
-.ipynb_checkpoints
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
 
 # OS
 Thumbs.db

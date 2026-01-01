@@ -37,7 +37,7 @@ def daily_item_popularity():
             item_brand,
             SUM(total_score) AS total_score,
             SUM(event_count) AS total_events,
-            MAX(unique_users) AS unique_users, -- تقریبی از تعداد کاربر در روز
+            MAX(unique_users) AS unique_users, -- Approximate daily user count
             AVG(avg_rating) AS avg_rating,
             NOW() AS processed_at
         FROM recommendations_analytics

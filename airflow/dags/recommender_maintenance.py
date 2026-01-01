@@ -32,6 +32,14 @@ def recommender_maintenance():
         local_tz = pendulum.timezone("Asia/Tehran")
         now = pendulum.now(local_tz)
         
+        # Ensure last_processed_at is aware
+        if last_processed_at.tzinfo is None:
+             # Use pendulum.instance to convert naive datetime to aware pendulum datetime
+             last_processed_at = pendulum.instance(last_processed_at, tz=local_tz)
+        else:
+             # Convert to the same timezone to be safe
+             last_processed_at = pendulum.instance(last_processed_at).in_timezone(local_tz)
+
         if last_processed_at < now - timedelta(minutes=15):
             raise AirflowFailException(
                 f"Streaming delay detected! Last update was at {last_processed_at}. "
