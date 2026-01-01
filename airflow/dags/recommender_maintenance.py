@@ -32,10 +32,6 @@ def recommender_maintenance():
         local_tz = pendulum.timezone("Asia/Tehran")
         now = pendulum.now(local_tz)
         
-        # If the DB timestamp is naive (rare but possible), make it aware
-        if last_processed_at.tzinfo is None:
-            last_processed_at = local_tz.localize(last_processed_at)
-
         if last_processed_at < now - timedelta(minutes=15):
             raise AirflowFailException(
                 f"Streaming delay detected! Last update was at {last_processed_at}. "
