@@ -74,6 +74,7 @@ derby.log
 logs/
 *.log
 **/*.log
+**/logs/**
 
 # Pytest
 .pytest_cache/

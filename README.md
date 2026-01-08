@@ -6,7 +6,7 @@ Real-time recommendation engine using Spark Structured Streaming, Kafka (Redpand
 - **Spark 4** (Streaming & Batch)
 - **Airflow 3** (Orchestration)
 - **Kafka / Redpanda** (Event Bus)
-- **PostgreSQL 17** (Storage)
+- **PostgreSQL** (Storage)
 - **FastAPI** (Serving Layer)
 - **Docker & Docker Compose**
 
@@ -14,16 +14,46 @@ Real-time recommendation engine using Spark Structured Streaming, Kafka (Redpand
 
 ### Workflow
 ```text
-[User Simulator] ──(JSON Events)──> [Redpanda / Kafka]
-                                          │
-                                          ▼
-                                  [Spark Streaming]
-                                  (Windowed Aggregation)
-                                          │
-                                          ▼
-[Airflow] ──(Batch & Maintenance) ──>   [PostgreSQL]      <──(Query)── [FastAPI]
-                                          │                              │
-                                          └──────────────────────────────┼──> [End User]
+[User Simulator]
+      │
+      └──(JSON Events)
+              │
+              ▼
+     [Redpanda / Kafka]
+              │
+      ┌───────┼───────────────────────────────┐
+      │       │                               │
+      │       ▼                               ▼
+      │ [Spark Streaming]            [ClickHouse]
+      │ (Windowed Aggregation)       (Raw Events)
+      │       │
+      │       ▼
+      │ [PostgreSQL]
+      │ (Hot Aggregates)
+      │       │
+      │       └──(Query)
+      │               │
+      │               ▼
+      │           [FastAPI]
+      │               │
+      │               ▼
+      │           [End User]
+      │
+      └───────────────▶ [Elasticsearch]
+                            │
+                            ▼
+                        [Kibana]
+
+[Airflow]
+   ├── Trigger User Simulator
+   ├── Health Checks
+   ├── Daily/Weekly/Monthly Aggregations (from ClickHouse)
+   └── Cleanup Hot Tables
+
+
+==>> Realtime path  → Spark → Postgres → FastAPI
+==>> Batch path     → ClickHouse ← Airflow
+==>> FastAPI        → combine results → User
 ```
 
 ### Components

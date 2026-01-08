@@ -5,6 +5,7 @@ from airflow.utils import timezone
 from datetime import timedelta
 import pendulum
 
+
 @dag(
     dag_id="recommender_maintenance",
     start_date=timezone.datetime(2025, 12, 30),
@@ -17,7 +18,7 @@ def recommender_maintenance():
 
     @task
     def validate_stream_health():
-        """Check if Spark has written data in the last 15 minutes"""
+        """Check if Spark has written data in the last 10 minutes"""
         hook = PostgresHook(postgres_conn_id="postgres_rec")
         
         result = hook.get_first("SELECT MAX(processed_at) FROM recommendations")
@@ -28,7 +29,6 @@ def recommender_maintenance():
 
         
         # Using configured timezone
-        import pendulum
         local_tz = pendulum.timezone("Asia/Tehran")
         now = pendulum.now(local_tz)
         
@@ -40,7 +40,7 @@ def recommender_maintenance():
              # Convert to the same timezone to be safe
              last_processed_at = pendulum.instance(last_processed_at).in_timezone(local_tz)
 
-        if last_processed_at < now - timedelta(minutes=15):
+        if last_processed_at < now - timedelta(minutes=10):
             raise AirflowFailException(
                 f"Streaming delay detected! Last update was at {last_processed_at}. "
                 "Check Spark Streaming logs."

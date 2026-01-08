@@ -577,3 +577,8 @@
 {"timestamp":"2026-01-01T16:05:00.060321","level":"info","event":"Filling up the DagBag from /opt/airflow/dags/daily_item_popularity.py","logger":"airflow.models.dagbag.DagBag"}
 {"timestamp":"2026-01-01T16:05:30.376246","level":"info","event":"Filling up the DagBag from /opt/airflow/dags/daily_item_popularity.py","logger":"airflow.models.dagbag.DagBag"}
 {"timestamp":"2026-01-01T16:06:01.283217","level":"info","event":"Filling up the DagBag from /opt/airflow/dags/daily_item_popularity.py","logger":"airflow.models.dagbag.DagBag"}
+{"timestamp":"2026-01-01T16:07:02.960728","level":"info","event":"Filling up the DagBag from /opt/airflow/dags/daily_item_popularity.py","logger":"airflow.models.dagbag.DagBag"}
+{"timestamp":"2026-01-01T16:07:33.786721","level":"info","event":"Filling up the DagBag from /opt/airflow/dags/daily_item_popularity.py","logger":"airflow.models.dagbag.DagBag"}
+{"timestamp":"2026-01-01T16:08:04.665213","level":"info","event":"Filling up the DagBag from /opt/airflow/dags/daily_item_popularity.py","logger":"airflow.models.dagbag.DagBag"}
+{"timestamp":"2026-01-01T16:08:35.864415","level":"info","event":"Filling up the DagBag from /opt/airflow/dags/daily_item_popularity.py","logger":"airflow.models.dagbag.DagBag"}
+{"timestamp":"2026-01-01T16:09:06.388020","level":"info","event":"Filling up the DagBag from /opt/airflow/dags/daily_item_popularity.py","logger":"airflow.models.dagbag.DagBag"}
