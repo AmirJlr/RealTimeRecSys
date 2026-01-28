@@ -8,8 +8,8 @@
 
     "clickhouse.server.url": "http://clickhouse:8123",
     "clickhouse.database": "analytics_db",
-    "clickhouse.username": "default",
-    "clickhouse.password": "",
+    "clickhouse.username": "rec_user",
+    "clickhouse.password": "rec_pass",
 
     "clickhouse.table": "raw_events",
 

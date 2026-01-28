@@ -154,10 +154,22 @@ with DAG(
             unique_users,
             avg_rating,
             now() AS processed_at
-        FROM analytics_db.daily_item_stats
-        WHERE day = yesterday()
-        ORDER BY total_score DESC
-        LIMIT 10
+        FROM (
+            SELECT
+                day,
+                item_id,
+                item_category,
+                item_brand,
+                -- Scoring logic: weight purchases, clicks and views
+                (purchases * 10 + clicks * 2 + views * 1) as total_score,
+                total_events,
+                unique_users,
+                avg_rating
+            FROM analytics_db.daily_item_stats
+            WHERE day = yesterday()
+            ORDER BY total_score DESC
+            LIMIT 10
+        )
         """
         client.execute(query)
 
@@ -190,10 +202,22 @@ with DAG(
             unique_users,
             avg_rating,
             now() AS processed_at
-        FROM analytics_db.weekly_item_stats
-        WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
-        ORDER BY total_score DESC
-        LIMIT 10
+        FROM (
+            SELECT
+                week,
+                item_id,
+                item_category,
+                item_brand,
+                -- Scoring logic: weight purchases, clicks and views
+                (purchases * 10 + clicks * 2 + views * 1) as total_score,
+                total_events,
+                unique_users,
+                avg_rating
+            FROM analytics_db.weekly_item_stats
+            WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
+            ORDER BY total_score DESC
+            LIMIT 10
+        )
         """
         client.execute(query)
 
@@ -217,18 +241,27 @@ with DAG(
         INSERT INTO analytics_db.daily_top_categories
         SELECT
             day,
-            row_number() OVER (PARTITION BY day ORDER BY SUM(total_score) DESC) AS rank,
+            row_number() OVER (PARTITION BY day ORDER BY total_score DESC) AS rank,
             item_category,
-            SUM(total_score) AS total_score,
-            SUM(total_events) AS total_events,
-            MAX(unique_users) AS unique_users,
-            AVG(avg_rating) AS avg_rating,
+            total_score,
+            total_events,
+            unique_users,
+            avg_rating,
             now() AS processed_at
-        FROM analytics_db.daily_item_stats
-        WHERE day = yesterday()
-        GROUP BY day, item_category
-        ORDER BY total_score DESC
-        LIMIT 10
+        FROM (
+            SELECT
+                day,
+                item_category,
+                SUM(purchases * 10 + clicks * 2 + views * 1) AS total_score,
+                SUM(total_events) AS total_events,
+                MAX(unique_users) AS unique_users,
+                AVG(avg_rating) AS avg_rating
+            FROM analytics_db.daily_item_stats
+            WHERE day = yesterday()
+            GROUP BY day, item_category
+            ORDER BY total_score DESC
+            LIMIT 10
+        )
         """
         client.execute(query)
 
@@ -252,18 +285,27 @@ with DAG(
         INSERT INTO analytics_db.weekly_top_categories
         SELECT
             week,
-            row_number() OVER (PARTITION BY week ORDER BY SUM(total_score) DESC) AS rank,
+            row_number() OVER (PARTITION BY week ORDER BY total_score DESC) AS rank,
             item_category,
-            SUM(total_score) AS total_score,
-            SUM(total_events) AS total_events,
-            MAX(unique_users) AS unique_users,
-            AVG(avg_rating) AS avg_rating,
+            total_score,
+            total_events,
+            unique_users,
+            avg_rating,
             now() AS processed_at
-        FROM analytics_db.weekly_item_stats
-        WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
-        GROUP BY week, item_category
-        ORDER BY total_score DESC
-        LIMIT 10
+        FROM (
+            SELECT
+                week,
+                item_category,
+                SUM(purchases * 10 + clicks * 2 + views * 1) AS total_score,
+                SUM(total_events) AS total_events,
+                MAX(unique_users) AS unique_users,
+                AVG(avg_rating) AS avg_rating
+            FROM analytics_db.weekly_item_stats
+            WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
+            GROUP BY week, item_category
+            ORDER BY total_score DESC
+            LIMIT 10
+        )
         """
         client.execute(query)
 

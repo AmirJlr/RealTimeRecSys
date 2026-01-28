@@ -41,18 +41,53 @@ services:
     depends_on:
       - redpanda
 
-  redpanda_connect:
-    image:  docker.arvancloud.ir/redpandadata/connect:latest
-    container_name: redpanda_connect
-    command: run --chilled
+  kafka_connect:
+    image: docker.arvancloud.ir/confluentinc/cp-kafka-connect:7.5.0
+    container_name: kafka_connect
     networks:
       - services
     depends_on:
       - redpanda
+      - es01
+    environment:
+      CONNECT_BOOTSTRAP_SERVERS: "redpanda:29092"
+      CONNECT_REST_ADVERTISED_HOST_NAME: "kafka_connect"
+      CONNECT_REST_PORT: 8083
+      CONNECT_GROUP_ID: "kafka-connect-group"
+      CONNECT_CONFIG_STORAGE_TOPIC: "connect-configs"
+      CONNECT_OFFSET_STORAGE_TOPIC: "connect-offsets"
+      CONNECT_STATUS_STORAGE_TOPIC: "connect-status"
+      CONNECT_KEY_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
+      CONNECT_VALUE_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
+      CONNECT_INTERNAL_KEY_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
+      CONNECT_INTERNAL_VALUE_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
+      CONNECT_LOG4J_ROOT_LOGLEVEL: "INFO"
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_PLUGIN_PATH: "/usr/share/java,/usr/share/confluent-hub-components"
+      # Enable EnvVarConfigProvider for ${env:VAR} support
+      CONNECT_CONFIG_PROVIDERS: "env"
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: "org.apache.kafka.common.config.provider.EnvVarConfigProvider"
+      # Pass required env vars
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
     volumes:
-      - ../kafka/connect:/connect  # فایل‌های JSON و init script
-    entrypoint: ["/bin/sh", "/connect/init-connectors.sh"]  # خودکار کانکتورها را ثبت کن
+      - ../kafka/connect:/connect
+      - certs:/usr/share/elasticsearch/config/certs
+    # Note: You need to install ClickHouse and Elastic connectors in this image
+    # Or use a pre-built image that contains them.
+    # For now, we use the init script to wait and register.
+    entrypoint: ["/bin/sh", "-c", "
+      confluent-hub install --no-prompt confluentinc/kafka-connect-elasticsearch:14.0.12 &&
+      confluent-hub install --no-prompt altinity/clickhouse-kafka-connect:1.1.0 &&
+      /etc/confluent/docker/run & 
+      /connect/init-connectors.sh && 
+      wait"]
 
 networks: 
   services:
     name: ${APP_NAME:-AmiR}_network
+
+volumes:
+  certs:
+    external: true

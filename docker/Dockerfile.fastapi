@@ -6,6 +6,10 @@ WORKDIR /app
 COPY api/requirements-fastapi.txt .
 RUN pip install --no-cache-dir -r requirements-fastapi.txt
 
+# Copy config and .env
+COPY config.py .
+COPY .env .
+
 # Copy the entire api folder
 COPY api/ ./api/
 

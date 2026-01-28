@@ -6,7 +6,11 @@
 
     "topics": "user_interactions",
 
-    "connection.url": "http://elasticsearch:9200",
+    "connection.url": "https://es01:9200",
+    "connection.username": "elastic",
+    "connection.password": "${env:ELASTIC_PASSWORD}",
+    "connection.ssl.truststore.type": "PEM",
+    "connection.ssl.truststore.certificates": "/usr/share/elasticsearch/config/certs/ca/ca.crt",
 
     "type.name": "_doc",
     "key.ignore": "true",

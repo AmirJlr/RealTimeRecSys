@@ -5,7 +5,7 @@ from clickhouse_driver import Client
 from elasticsearch import Elasticsearch, helpers
 from airflow.models import Variable
 from config import CLICKHOUSE_HOST, CLICKHOUSE_PORT, CLICKHOUSE_DB, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD
-from config import ELASTIC_URL
+from config import ELASTIC_URL, ELASTIC_USER, ELASTIC_PASSWORD
 # -----------------------------
 # ClickHouse config
 # -----------------------------
@@ -23,7 +23,11 @@ def get_ch_client():
 # -----------------------------
 
 def get_es_client():
-    return Elasticsearch(ELASTIC_URL, basic_auth=("elastic", "AmiR123"), )
+    return Elasticsearch(
+        ELASTIC_URL,
+        basic_auth=(ELASTIC_USER, ELASTIC_PASSWORD),
+        verify_certs=False  # Disable SSL verification for local dev if needed
+    )
 
 
 # -----------------------------

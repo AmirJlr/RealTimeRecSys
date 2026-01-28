@@ -11,14 +11,22 @@ from datetime import datetime, timezone
 
 from elasticsearch import Elasticsearch, helpers
 
-from config import POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_JDBC_URL
-from config import ELASTIC_URL
+from config import (
+    POSTGRES_HOST,
+    POSTGRES_DB,
+    POSTGRES_USER,
+    POSTGRES_PASSWORD,
+    POSTGRES_JDBC_URL,
+    ELASTIC_URL,
+    KAFKA_BOOTSTRAP_SERVERS,
+    SPARK_MASTER,
+)
 
 # --------------------
 # Spark session
 # --------------------
 spark = (
-    SparkSession.builder.master("spark://spark-master:7077")
+    SparkSession.builder.master(SPARK_MASTER)
     .appName("Streaming-Recommender")
     .config("spark.executor.memory", "1g")
     .config("spark.executor.cores", "2")
@@ -74,7 +82,7 @@ schema = StructType(
 # --------------------
 raw_df = (
     spark.readStream.format("kafka")
-    .option("kafka.bootstrap.servers", "redpanda:29092")
+    .option("kafka.bootstrap.servers", KAFKA_BOOTSTRAP_SERVERS)
     .option("subscribe", "user_interactions")
     .option("startingOffsets", "latest")
     .option("failOnDataLoss", "false")
@@ -217,10 +225,10 @@ def write_to_postgres(clean_df):
 
     # Execute UPSERT
     conn = psycopg2.connect(
-        host=os.getenv("POSTGRES_HOST", "postgres"),
-        database=os.getenv("POSTGRES_DB", "recommendation_db"),
-        user=os.getenv("POSTGRES_USER", "rec_user"),
-        password=os.getenv("POSTGRES_PASSWORD", "rec_pass"),
+        host=POSTGRES_HOST,
+        database=POSTGRES_DB,
+        user=POSTGRES_USER,
+        password=POSTGRES_PASSWORD,
     )
 
     cur = conn.cursor()

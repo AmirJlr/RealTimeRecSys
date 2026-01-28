@@ -8,7 +8,7 @@ import pendulum
 
 @dag(
     dag_id="recommender_maintenance",
-    start_date=timezone.datetime(2025, 12, 30),
+    start_date=pendulum.datetime(2025, 12, 30, tz="Asia/Tehran"),
     schedule="*/10 * * * *",
     catchup=False,
     max_active_runs=1,
@@ -19,30 +19,33 @@ def recommender_maintenance():
     @task
     def validate_stream_health():
         """Check if Spark has written data in the last 20 minutes"""
+        # Connection to the 'recommendation_db' database
+        # Ensure 'postgres_rec' is created in Airflow UI
         hook = PostgresHook(postgres_conn_id="postgres_rec")
         
         result = hook.get_first("SELECT MAX(processed_at) FROM recommendations")
         last_processed_at = result[0] if result and result[0] else None
 
         if last_processed_at is None:
-            raise AirflowFailException(
-                "Table 'recommendations' is empty. Spark might be down!"
-            )
+            print("⚠️ Table 'recommendations' is empty. Spark might not have started yet.")
+            return
 
         local_tz = pendulum.timezone("Asia/Tehran")
         now = pendulum.now(local_tz)
 
+        # Ensure last_processed_at is aware and in the correct timezone
         if last_processed_at.tzinfo is None:
             last_processed_at = pendulum.instance(last_processed_at, tz=local_tz)
         else:
             last_processed_at = pendulum.instance(last_processed_at).in_timezone(local_tz)
 
-        # اجازه‌ی lag تا 20 دقیقه
+        # Allow up to 20 minutes lag
         if last_processed_at < now - timedelta(minutes=20):
             raise AirflowFailException(
                 f"🚨 Streaming delay detected! Last update was at {last_processed_at}. "
                 "Check Spark Streaming logs."
             )
+        print(f"✅ Stream health OK. Last processed at: {last_processed_at}")
 
     @task
     def cleanup_old_realtime_data():
@@ -52,6 +55,7 @@ def recommender_maintenance():
             DELETE FROM recommendations 
             WHERE window_end < NOW() - INTERVAL '6 hours'
         """)
+        print("🧹 Cleaned up real-time records older than 6 hours.")
 
     validate_stream_health() >> cleanup_old_realtime_data()
 

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Query, HTTPException
 from api.db.postgres import db
+from api.db.clickhouse import get_analytical_data
 from models import RecommendationResponse
 
 router = APIRouter()
@@ -10,18 +11,17 @@ async def get_latest_recommendations(
     limit: int = Query(15, ge=1, le=50),
     offset: int = Query(0, ge=0),
 ):
-    # This query ensures only the LATEST single window is returned
-    query = """
-        WITH latest_window AS (
-            SELECT MAX(window_end) as max_end FROM recommendations
-        )
-        SELECT r.* FROM recommendations r, latest_window
-        WHERE r.window_end = latest_window.max_end
-        ORDER BY r.total_score DESC
-        LIMIT $1 OFFSET $2;
-    """
     try:
         async with db.pool.acquire() as conn:
+            query = """
+                WITH latest_window AS (
+                    SELECT MAX(window_end) as max_end FROM recommendations
+                )
+                SELECT r.* FROM recommendations r, latest_window
+                WHERE r.window_end = latest_window.max_end
+                ORDER BY r.total_score DESC
+                LIMIT $1 OFFSET $2;
+            """
             rows = await conn.fetch(query, limit, offset)
             if not rows:
                 return {"window_end": None, "count": 0, "data": []}
@@ -34,3 +34,39 @@ async def get_latest_recommendations(
             }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
+
+
+@router.get("/analytics/top-items")
+async def get_top_items(period: str = Query("daily", enum=["daily", "weekly"])):
+    table = "daily_top_items" if period == "daily" else "weekly_top_items"
+    date_col = "day" if period == "daily" else "week"
+    
+    query = f"""
+        SELECT * FROM analytics_db.{table}
+        WHERE {date_col} = (SELECT MAX({date_col}) FROM analytics_db.{table})
+        ORDER BY rank ASC
+        LIMIT 10
+    """
+    try:
+        data = await get_analytical_data(query)
+        return {"period": period, "data": data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"ClickHouse error: {str(e)}")
+
+
+@router.get("/analytics/top-categories")
+async def get_top_categories(period: str = Query("daily", enum=["daily", "weekly"])):
+    table = "daily_top_categories" if period == "daily" else "weekly_top_categories"
+    date_col = "day" if period == "daily" else "week"
+    
+    query = f"""
+        SELECT * FROM analytics_db.{table}
+        WHERE {date_col} = (SELECT MAX({date_col}) FROM analytics_db.{table})
+        ORDER BY rank ASC
+        LIMIT 10
+    """
+    try:
+        data = await get_analytical_data(query)
+        return {"period": period, "data": data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"ClickHouse error: {str(e)}")

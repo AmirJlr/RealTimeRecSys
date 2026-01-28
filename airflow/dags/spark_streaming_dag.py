@@ -13,7 +13,13 @@ with DAG(
     run_spark_streaming = BashOperator(
         task_id="run_spark_streaming",
         bash_command="""
-        docker exec spark-master bash -c "
+        # Check if spark-streaming is already running to avoid duplicates
+        if docker exec spark-master ps aux | grep -v grep | grep spark-streaming.py > /dev/null; then
+          echo 'Spark streaming job is already running.'
+          exit 0
+        fi
+
+        docker exec -d spark-master bash -c "
           unset PYSPARK_DRIVER_PYTHON && \
           spark-submit \
             --master spark://spark-master:7077 \

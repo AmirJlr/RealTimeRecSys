@@ -1,96 +1,64 @@
 # Real-Time Recommender System
 
-Real-time recommendation engine using Spark Structured Streaming, Kafka (Redpanda), Airflow, and FastAPI.
+A complete end-to-end recommendation engine providing both real-time personalized rankings and historical analytical insights.
 
-## Tech Stack
-- **Spark 4** (Streaming & Batch)
-- **Airflow 3** (Orchestration)
-- **Kafka / Redpanda** (Event Bus)
-- **PostgreSQL** (Storage)
-- **FastAPI** (Serving Layer)
-- **Elastic & Kibana** (Real-time Dashboards)
-- **Clickhouse** (OLAP)
-- **Docker & Docker Compose**
+## 🚀 Tech Stack
+- **Streaming**: Spark Structured Streaming 4.0, Kafka (Redpanda)
+- **Storage**: PostgreSQL (Hot Data), ClickHouse (OLAP/Analytics), Elasticsearch (Observability)
+- **Orchestration**: Airflow 3.0
+- **Serving**: FastAPI + AsyncPG
+- **Infrastructure**: Docker & Docker Compose
 
-## System Architecture
-
-### Workflow
+## 🏗️ Project Structure
 ```text
-[User Simulator]
-      │
-      └──(JSON Events)
-              │
-              ▼
-     [Redpanda / Kafka]
-              │
-      ┌───────────────┬───────────────────────────────┐
-      │               │                               │
-      ▼               ▼                               ▼
-(Kafka Connect)  [Spark Streaming]               (Kafka Connect)
-  │               (Windowed Aggregation)              │
-  │                        │                          │
-  ▼                        ▼                          ▼
-[Elasticsearch]       [PostgreSQL]              [ClickHouse]
-      │                 (Hot Aggregates)         (Raw Events)
-      ▼                        │                     │
-   [Kibana]                    │                     │
-                                │                     ▼
-                                │          [Airflow DAGs for Aggregations]
-                                │                 ├── Daily Aggregation
-                                │                 ├── Weekly Aggregation
-                                │                 ├── Monthly Aggregation
-                                │                 └── Cleanup Old Data
-                                │                     │
-                                ▼                     ▼
-                                
-                              [PostgreSQL    |    Clickhouse ]
-                                             │
-                                             └──(Query)
-                                                   │
-                                                   ▼
-                                                [FastAPI]
-                                                   │
-                                                   ▼
-                                                [End User]
-                     
-[Airflow]
-   ├── Trigger User Simulator
-   ├── Health Checks
-   ├── Daily/Weekly/Monthly Aggregations (from ClickHouse)
-   └── Cleanup Hot Tables
-
-
-==>> Realtime path      → Spark → PostgreSQL → FastAPI
-==>> Batch path         → ClickHouse ← Airflow → PostgreSQL → FastAPI
-==>> Observability      → Elasticsearch + Kibana (Realtime Dashboard)
+├── airflow/            # DAGs for aggregations, maintenance, and monitoring
+├── api/                # FastAPI application (Real-time & Analytics routes)
+├── docker/             # Dockerfiles and specialized compose files
+├── kafka/              # Producer scripts and Kafka Connect configurations
+├── postgres/           # Database initialization scripts
+├── spark/              # Spark Streaming application and notebooks
+├── config.py           # Centralized configuration management
+└── .env                # Environment variables (Credentials & Hosts)
 ```
 
-### Components
-1. **Real-Time Pipeline**:
-   - **Ingestion**: `01-kafka-events.py` generates synthetic user interactions (views, clicks, purchases) and pushes them to the `user_interactions` Kafka topic.
-   - **Processing**: `02-spark-streaming.py` consumes events from Kafka, performs windowed aggregations (10-min windows), calculates engagement scores, and upserts the results into PostgreSQL.
+## 🔄 Workflow
+```text
+[User Events] → [Redpanda]
+      │
+      ├─► [Spark Streaming] ──► [PostgreSQL]  ───┐
+      │     (Real-time Ranks)                    │
+      │                                          ├─► [FastAPI] ──► [End User]
+      ├─► [Kafka Connect]   ──► [ClickHouse]  ───┤
+      │     (Raw Event Log)      (Analytics)     │
+      │                                          │
+      └─► [Kafka Connect] ──► [Elasticsearch] ───┘
+            (Observability)      (Dashboard)
+```
 
-2. **Serving Layer (FastAPI)**:
-   - Exposes a REST API to fetch the latest top-ranked recommendations.
-   - Serves a real-time HTML dashboard.
+## ⚙️ Key Features
+- **Dual-Path Serving**: FastAPI serves real-time recommendations from PostgreSQL and batch analytics (top items/categories) from ClickHouse.
+- **Automated Operations**: Airflow manages data lifecycle, from daily aggregations to system health monitoring.
 
-3. **Orchestration (Airflow)**:
-   - **Daily Aggregation**: Aggregates granular real-time data into daily summaries for long-term analytics_db.
-   - **Maintenance**: Monitors stream health and cleans up old high-volume real-time data.
 
-## Configuration
-- Timezone: `Asia/Tehran` 
+## 🛠️ Quick Start
 
-## Quick Start
+1. **Configure Environment**
+   Create a `.env` file in the root directory based on project credentials.
 
-1. **Start Infrastructure**
+2. **Start Infrastructure**
    ```bash
-   docker compose -f compose-airflow.yml -f compose-redpanda.yml -f compose-spark.yaml -f compose-elastic.yml -f compose-clickhouse.yml up -d 
+   cd docker
+   docker compose -f compose-redpanda.yml -f compose-spark.yml -f compose-airflow.yml -f compose-clickhouse.yml -f compose-elastic.yml up -d
    ```
 
-2. **Access Services**
-   - **Airflow**: [http://localhost:8585](http://localhost:8585) (admin/admin)
-   - **Spark Master**: [http://localhost:9080](http://localhost:9080)
-   - **Redpanda Console**: [http://localhost:9100](http://localhost:9100)
+3. **Access Services**
+   - **FastAPI Dashboard**: [http://localhost:8181](http://localhost:8181)
    - **API Docs**: [http://localhost:8181/docs](http://localhost:8181/docs)
+   - **Airflow**: [http://localhost:8585](http://localhost:8585) (admin/admin)
+   - **Redpanda Console**: [http://localhost:9100](http://localhost:9100)
+   - **Spark Master**: [http://localhost:9080](http://localhost:9080)
 
+## 📊 API Endpoints
+- `GET /recommendations`: Real-time personalized top items (Postgres).
+- `GET /analytics/top-items`: Historical top performers (ClickHouse).
+- `GET /analytics/top-categories`: Popular categories over time (ClickHouse).

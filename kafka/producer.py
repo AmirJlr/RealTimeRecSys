@@ -7,7 +7,11 @@ from collections import defaultdict
 
 from kafka import KafkaProducer
 from faker import Faker
-from .utils import get_user_profile, get_item_details, generate_session_id
+import os
+try:
+    from .utils import get_user_profile, get_item_details, generate_session_id
+except (ImportError, ValueError):
+    from utils import get_user_profile, get_item_details, generate_session_id
 from config import KAFKA_BOOTSTRAP_SERVERS
 
 # --------------------
@@ -155,9 +159,10 @@ def generate_event():
 if __name__ == "__main__":
     print(f"Kafka producer started on Topic: {TOPIC}")
     event_count = 0
+    max_events = int(os.getenv("MAX_EVENTS", -1))  # -1 means infinite
 
     try:
-        while True:
+        while max_events == -1 or event_count < max_events:
             event = generate_event()
             producer.send(TOPIC, event)
             

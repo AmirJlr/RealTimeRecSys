@@ -15,5 +15,9 @@ RUN pip3 install --no-cache-dir -r /tmp/requirements.txt
 COPY spark/conf/spark-defaults.conf $SPARK_HOME/conf/
 RUN echo "spark.jars.ivy /opt/spark/jars" >> $SPARK_HOME/conf/spark-defaults.conf
 
+# Copy config and .env
+COPY config.py $SPARK_HOME/
+COPY .env $SPARK_HOME/
+
 WORKDIR $SPARK_HOME
 EXPOSE 4040 4041 4042 8080 8081 8082 8888

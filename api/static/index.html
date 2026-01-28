@@ -3,99 +3,179 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Real-time Recommendations</title>
+    <title>Real-time Recommendation Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
-<body class="bg-gray-900 text-white p-8">
-    <div class="max-w-6xl mx-auto">
-        <header class="flex justify-between items-center mb-8">
-            <h1 class="text-3xl font-bold text-blue-400">Live Recommendations</h1>
-            <div id="status" class="px-4 py-2 rounded bg-green-600 text-sm">Last Window: Loading...</div>
+<body class="bg-gray-900 text-white p-6 font-sans">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-10 bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-2xl">
+            <div>
+                <h1 class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">RecSys Analytics</h1>
+                <p class="text-gray-400 text-sm mt-1">Real-time Spark Streaming + ClickHouse Batch Insights</p>
+            </div>
+            <div id="status" class="flex items-center space-x-3 bg-gray-900 px-4 py-2 rounded-lg border border-gray-700">
+                <span class="relative flex h-3 w-3">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+                </span>
+                <span id="status-text" class="text-sm font-mono text-green-400">Syncing...</span>
+            </div>
         </header>
 
-        <div class="overflow-hidden rounded-lg border border-gray-700 shadow-lg">
-            <table class="w-full text-left border-collapse">
-                <thead class="bg-gray-800 text-gray-400 uppercase text-sm">
-                    <tr>
-                        <th class="p-4">Rank</th>
-                        <th class="p-4">Item ID</th>
-                        <th class="p-4">Category</th>
-                        <th class="p-4">Score</th>
-                        <th class="p-4">Events</th>
-                        <th class="p-4">Avg Rating</th>
-                    </tr>
-                </thead>
-                <tbody id="table-body" class="divide-y divide-gray-800">
-                    </tbody>
-            </table>
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left: Live Recommendations (2/3 width) -->
+            <div class="lg:col-span-2 space-y-6">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl font-bold flex items-center">
+                        <i class="fas fa-bolt text-yellow-400 mr-2"></i> Live Recommendations
+                    </h2>
+                    <span class="text-xs text-gray-500 uppercase tracking-widest">Updated every 10s</span>
+                </div>
+                
+                <div class="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden shadow-xl">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-900/50 text-gray-400 text-xs uppercase">
+                            <tr>
+                                <th class="p-4">Rank</th>
+                                <th class="p-4">Item</th>
+                                <th class="p-4">Category</th>
+                                <th class="p-4 text-right">Score</th>
+                                <th class="p-4 text-right">Rating</th>
+                            </tr>
+                        </thead>
+                        <tbody id="live-table-body" class="divide-y divide-gray-700/50">
+                            <!-- Live rows inserted here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Right: Analytical Insights (1/3 width) -->
+            <div class="space-y-8">
+                
+                <!-- Top Categories Card -->
+                <section>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-bold flex items-center">
+                            <i class="fas fa-chart-pie text-purple-400 mr-2"></i> Top Categories
+                        </h2>
+                        <select id="cat-period" onchange="fetchAnalytics()" class="bg-gray-800 text-xs border border-gray-700 rounded px-2 py-1 outline-none">
+                            <option value="daily">Daily</option>
+                            <option value="weekly">Weekly</option>
+                        </select>
+                    </div>
+                    <div id="top-categories-list" class="space-y-3">
+                        <!-- Categories inserted here -->
+                    </div>
+                </section>
+
+                <!-- Top Items (Historical) Card -->
+                <section>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-bold flex items-center">
+                            <i class="fas fa-trophy text-orange-400 mr-2"></i> Batch Top Items
+                        </h2>
+                        <select id="item-period" onchange="fetchAnalytics()" class="bg-gray-800 text-xs border border-gray-700 rounded px-2 py-1 outline-none">
+                            <option value="daily">Daily</option>
+                            <option value="weekly">Weekly</option>
+                        </select>
+                    </div>
+                    <div id="top-items-list" class="space-y-3">
+                        <!-- Historical items inserted here -->
+                    </div>
+                </section>
+            </div>
         </div>
     </div>
 
     <script>
-        async function fetchData() {
+        async function fetchLive() {
             try {
-                const response = await fetch('/recommendations?limit=15');
-                const result = await response.json();
+                const res = await fetch('/recommendations?limit=10');
+                const result = await res.json();
                 
-                const tableBody = document.getElementById('table-body'); // Ensure this ID matches your <tbody>
-                const statusElement = document.getElementById('status');
+                const tableBody = document.getElementById('live-table-body');
+                const statusText = document.getElementById('status-text');
 
-                // 1. Check if data exists
                 if (!result.data || result.data.length === 0) {
-                    statusElement.innerText = "Waiting for Spark data...";
-                    statusElement.className = "px-4 py-2 rounded bg-yellow-600 text-sm";
+                    statusText.innerText = "Waiting for data...";
                     return;
                 }
 
-                // 2. Update Status and Timestamp
-                const windowTime = new Date(result.window_end).toLocaleTimeString([], {
-                    hour: '2-digit', 
-                    minute: '2-digit', 
-                    second: '2-digit'
-                });
-                statusElement.innerText = `Last Window: ${windowTime}`;
-                statusElement.className = "px-4 py-2 rounded bg-green-600 text-sm";
+                const time = new Date(result.window_end).toLocaleTimeString();
+                statusText.innerText = `Live @ ${time}`;
 
-                // 3. Render Table Rows (Clear and Replace)
-                // We use .map().join('') for better performance than += in a loop
-                tableBody.innerHTML = result.data.map((item, index) => `
-                    <tr class="hover:bg-gray-800 transition-colors border-b border-gray-800 last:border-0">
-                        <td class="p-4 font-bold text-blue-400">#${index + 1}</td>
-                        <td class="p-4 font-medium text-gray-200">${item.item_id}</td>
+                tableBody.innerHTML = result.data.map((item, i) => `
+                    <tr class="hover:bg-gray-700/30 transition-colors">
+                        <td class="p-4 font-black text-blue-500 text-sm">#${i + 1}</td>
                         <td class="p-4">
-                            <span class="bg-gray-700 text-gray-300 px-2 py-1 rounded text-xs uppercase tracking-wider">
-                                ${item.item_category || 'N/A'}
+                            <div class="font-medium text-gray-200">${item.item_id}</div>
+                            <div class="text-[10px] text-gray-500">${item.item_brand || 'Unknown'}</div>
+                        </td>
+                        <td class="p-4">
+                            <span class="bg-blue-900/30 text-blue-400 px-2 py-0.5 rounded text-[10px] font-bold uppercase">
+                                ${item.item_category}
                             </span>
                         </td>
-                        <td class="p-4 font-mono text-emerald-400">${item.total_score.toFixed(2)}</td>
-                        <td class="p-4 text-gray-400">${item.event_count}</td>
-                        <td class="p-4 text-yellow-500 font-semibold">${item.avg_rating.toFixed(1)} ★</td>
+                        <td class="p-4 text-right font-mono text-emerald-400 text-sm">${item.total_score.toFixed(1)}</td>
+                        <td class="p-4 text-right text-yellow-500 text-sm font-bold">${item.avg_rating.toFixed(1)} ★</td>
                     </tr>
                 `).join('');
-
-            } catch (err) {
-                console.error("Error fetching data:", err);
-                const statusElement = document.getElementById('status');
-                statusElement.innerText = "Connection Error";
-                statusElement.className = "px-4 py-2 rounded bg-red-600 text-sm";
-            }
+            } catch (e) { console.error(e); }
         }
 
-        // Initial fetch
-        fetchData();
+        async function fetchAnalytics() {
+            const catPeriod = document.getElementById('cat-period').value;
+            const itemPeriod = document.getElementById('item-period').value;
 
-        // Auto-refresh every 10 seconds to match Spark micro-batches
-        const refreshInterval = setInterval(fetchData, 10000);
+            try {
+                // Fetch Categories
+                const catRes = await fetch(`/analytics/top-categories?period=${catPeriod}`);
+                const catData = await catRes.json();
+                document.getElementById('top-categories-list').innerHTML = catData.data.map(c => `
+                    <div class="bg-gray-800 p-3 rounded-lg border border-gray-700 flex justify-between items-center group hover:border-purple-500 transition-all shadow-sm">
+                        <div class="flex items-center space-x-3">
+                            <span class="text-gray-500 text-xs font-bold w-4">#${c.rank}</span>
+                            <span class="text-sm font-medium text-gray-300 group-hover:text-white uppercase tracking-tight">${c.item_category}</span>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xs font-bold text-purple-400">${Math.round(c.total_score)}</div>
+                            <div class="text-[9px] text-gray-500 uppercase">Score</div>
+                        </div>
+                    </div>
+                `).join('');
 
-        // Clean up interval if page is hidden (Optional optimization)
-        document.addEventListener("visibilitychange", () => {
-            if (document.hidden) {
-                clearInterval(refreshInterval);
-            } else {
-                fetchData();
-                setInterval(fetchData, 10000);
-            }
-        });
+                // Fetch Items
+                const itemRes = await fetch(`/analytics/top-items?period=${itemPeriod}`);
+                const itemData = await itemRes.json();
+                document.getElementById('top-items-list').innerHTML = itemData.data.map(it => `
+                    <div class="bg-gray-800 p-3 rounded-lg border border-gray-700 flex justify-between items-center group hover:border-orange-500 transition-all shadow-sm">
+                        <div class="flex items-center space-x-3">
+                            <span class="text-gray-500 text-xs font-bold w-4">#${it.rank}</span>
+                            <div>
+                                <div class="text-sm font-medium text-gray-300 group-hover:text-white">${it.item_id}</div>
+                                <div class="text-[10px] text-gray-500 uppercase">${it.item_category}</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xs font-bold text-orange-400">${it.avg_rating.toFixed(1)} ★</div>
+                            <div class="text-[9px] text-gray-500 uppercase">${it.total_events} Events</div>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (e) { console.error(e); }
+        }
+
+        // Initialization
+        fetchLive();
+        fetchAnalytics();
+        setInterval(fetchLive, 10000);
+        setInterval(fetchAnalytics, 60000); // Analytical data updates less frequently
     </script>
 </body>
 </html>

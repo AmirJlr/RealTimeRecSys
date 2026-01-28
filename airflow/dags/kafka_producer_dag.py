@@ -13,6 +13,8 @@ with DAG(
     run_kafka_producer = BashOperator(
         task_id="run_kafka_producer",
         bash_command="""
-        python3 /opt/kafka/producer.py
+        export PYTHONPATH=$PYTHONPATH:/opt/airflow/dags && \
+        cd /opt/kafka && \
+        MAX_EVENTS=100 python3 producer.py
         """
     )

@@ -145,7 +145,7 @@ with DAG(
     def daily_aggregations():
         client = get_client()
 
-        # پاک کردن داده‌ی همان روز (idempotent)
+        # Idempotent: delete data for the day before inserting
         client.execute(
             """
         ALTER TABLE analytics_db.daily_item_stats
@@ -153,7 +153,7 @@ with DAG(
         """
         )
 
-        # درج مجدد
+        # Re-insert fresh data
         client.execute(
             """
         INSERT INTO analytics_db.daily_item_stats

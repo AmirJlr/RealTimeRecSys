@@ -30,6 +30,9 @@ x-airflow-common:
     - ../airflow/plugins:/opt/airflow/plugins
     - ../airflow/data:/opt/airflow/data
     - ../kafka:/opt/kafka
+    - ../config.py:/opt/airflow/dags/config.py
+    - ../.env:/opt/airflow/dags/.env
+    - /var/run/docker.sock:/var/run/docker.sock
 
   user: "${AIRFLOW_UID:-50000}:0"
   networks:
