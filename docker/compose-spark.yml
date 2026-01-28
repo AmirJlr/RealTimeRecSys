@@ -1,8 +1,8 @@
 services:
   spark-master:
     build:
-      context: .
-      dockerfile: Dockerfile.spark
+      context: ..
+      dockerfile: docker/Dockerfile.spark
     image: iamirjb/spark4:apache
     container_name: spark-master
     ports:
@@ -23,8 +23,8 @@ services:
 
   spark-worker:
     build:
-      context: .
-      dockerfile: Dockerfile.spark
+      context: ..
+      dockerfile: docker/Dockerfile.spark
     image: iamirjb/spark4:apache
     container_name: spark-worker
     depends_on:
@@ -47,8 +47,8 @@ services:
 
   jupyter:
     build:
-      context: .
-      dockerfile: Dockerfile.spark
+      context: ..
+      dockerfile: docker/Dockerfile.spark
     image: iamirjb/spark4:apache
     container_name: jupyter
     depends_on:

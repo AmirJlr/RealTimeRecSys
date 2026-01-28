@@ -10,7 +10,7 @@ RUN pip install --no-cache-dir -r requirements-fastapi.txt
 COPY api/ ./api/
 
 # Set Python Path to find modules correctly
-ENV PYTHONPATH=/app/api
+ENV PYTHONPATH=/app
 
 # Run uvicorn pointing to the main file inside api folder
 CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]

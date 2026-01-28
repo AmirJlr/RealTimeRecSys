@@ -9,10 +9,10 @@ RUN apt-get update && \
     curl wget python3-pip python3-setuptools python3-dev build-essential ssh \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-COPY ../spark/requirements.txt /tmp/
+COPY spark/requirements.txt /tmp/
 RUN pip3 install --no-cache-dir -r /tmp/requirements.txt
 
-COPY ../spark/conf/spark-defaults.conf $SPARK_HOME/conf/
+COPY spark/conf/spark-defaults.conf $SPARK_HOME/conf/
 RUN echo "spark.jars.ivy /opt/spark/jars" >> $SPARK_HOME/conf/spark-defaults.conf
 
 WORKDIR $SPARK_HOME
