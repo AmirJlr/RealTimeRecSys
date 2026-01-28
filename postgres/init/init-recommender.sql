@@ -39,7 +39,7 @@ GRANT ALL ON TABLES TO rec_user;
 -- =========================================================
 
 -- ---------------------------------------------------------
--- 5.1 Real-time recommendations (Spark sink)
+-- Real-time recommendations (Spark sink)
 -- ---------------------------------------------------------
 CREATE TABLE IF NOT EXISTS recommendations (
     window_start      TIMESTAMP NOT NULL,
@@ -63,29 +63,6 @@ CREATE TABLE IF NOT EXISTS recommendations (
 
 ALTER TABLE recommendations OWNER TO rec_user;
 
-
-
--- =========================================
--- 5.3 Daily Popularity (Batch Aggregation Table - AIRFLOW)
--- =========================================
-
-CREATE TABLE IF NOT EXISTS daily_popularity (
-    day DATE NOT NULL,
-    item_id TEXT NOT NULL,
-    item_category TEXT,
-    item_brand TEXT,
-    total_score DOUBLE PRECISION,
-    total_events BIGINT,
-    unique_users BIGINT,
-    avg_rating DOUBLE PRECISION,
-    processed_at TIMESTAMPTZ DEFAULT NOW(),
-    PRIMARY KEY (day, item_id)
-);
-
-ALTER TABLE daily_popularity OWNER TO rec_user;
-
-
-
 -- =========================================================
 -- 6. Indexes
 -- =========================================================
@@ -108,10 +85,4 @@ CREATE INDEX IF NOT EXISTS idx_recommendations_category
 CREATE INDEX IF NOT EXISTS idx_recommendations_processed_at
     ON recommendations (processed_at);
 
-
-CREATE INDEX IF NOT EXISTS idx_daily_popularity_day
-    ON daily_popularity (day);
-
-CREATE INDEX IF NOT EXISTS idx_daily_popularity_score
-    ON daily_popularity (total_score DESC);
 

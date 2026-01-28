@@ -16,6 +16,6 @@ RUN apt-get update \
 USER airflow
 
 # Install additional Python dependencies
-RUN pip install --no-cache-dir pandas jdatetime openpyxl faker kafka-python elasticsearch 
+RUN pip install --no-cache-dir pandas jdatetime openpyxl faker kafka-python elasticsearch clickhouse-driver
 
 
