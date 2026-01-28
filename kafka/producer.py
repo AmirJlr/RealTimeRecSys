@@ -7,16 +7,21 @@ from collections import defaultdict
 
 from kafka import KafkaProducer
 from faker import Faker
+from .utils import get_user_profile, get_item_details, generate_session_id
+from config import KAFKA_BOOTSTRAP_SERVERS
 
 # --------------------
 # Kafka configuration
 # --------------------
+
+TOPIC = "user_interactions"
+
 producer = KafkaProducer(
-    bootstrap_servers="redpanda:29092",
+    bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
     value_serializer=lambda v: json.dumps(v, default=str).encode("utf-8")
 )
 
-TOPIC = "user_interactions"
+
 
 # --------------------
 # Faker & randomness
@@ -24,6 +29,8 @@ TOPIC = "user_interactions"
 Faker.seed(42)
 random.seed(42)
 fake = Faker()
+
+
 
 # --------------------
 # Domain configuration
@@ -61,53 +68,7 @@ user_activity_level = defaultdict(
     lambda: random.choice(["low", "medium", "high"])
 )
 
-# --------------------
-# Helper functions
-# --------------------
-def get_user_profile(user_id):
-    """Generate deterministic user profile."""
-    # Create a deterministic seed for this user
-    seed_value = hash(user_id) % 10000
-    
-    Faker.seed(seed_value)
-    
-   
-    user_fake = Faker()
-    
-    return {
-        "age_group": random.choice(["18-24", "25-34", "35-44", "45-54", "55+"]),
-        "gender": random.choice(["M", "F"]),
-        "member_since": user_fake.date_between(start_date="-3y", end_date="today"),
-        "preferred_category": random.choices(
-            ITEM_CATEGORIES,
-            weights=[0.3, 0.25, 0.15, 0.1, 0.08, 0.07, 0.03, 0.02]
-        )[0]
-    }
 
-def get_item_details(item_id):
-    """Generate deterministic item metadata."""
-    # Create a deterministic seed for this item
-    seed_value = hash(item_id) % 10000 + 1000
-    # Use the class method instead of instance method
-    Faker.seed(seed_value)
-    
-    # Create a fresh Faker instance with the seeded generator
-    item_fake = Faker()
-    category = random.choices(ITEM_CATEGORIES, weights=CATEGORY_WEIGHTS)[0]
-    price_range = CATEGORY_PRICE_RANGES[category]
-
-    return {
-        "category": category,
-        "subcategory": item_fake.word(),
-        "brand": item_fake.company() if random.random() > 0.3 else None,
-        "base_price": round(random.uniform(*price_range), 2),
-        "rating": round(random.uniform(3.0, 5.0), 1),
-        "stock_status": random.choice(["in_stock", "low_stock", "out_of_stock"])
-    }
-
-def generate_session_id(user_id):
-    """Generate realistic session identifier."""
-    return f"{user_id}_{int(time.time())}_{random.randint(1000, 9999)}"
 
 # --------------------
 # Event generator
@@ -185,6 +146,8 @@ def generate_event():
         "preferred_category_action": preferred_action,
         "processing_time": now.isoformat()
     }
+
+
 
 # --------------------
 # Produce loop

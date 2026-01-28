@@ -133,7 +133,7 @@ services:
   apm-server:
     image: elastic/apm-server:${STACK_VERSION}
     ports:
-      - 8200:8200
+      - 8082:8200
     environment:
       - ELASTIC_APM_SECRET_TOKEN=YOUR_APM_SECRET_TOKEN   # optional
       - ELASTICSEARCH_HOSTS=https://es01:9200

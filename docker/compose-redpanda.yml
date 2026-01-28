@@ -10,8 +10,8 @@ services:
       - --kafka-addr internal://0.0.0.0:29092,external://0.0.0.0:9092
       - --advertise-kafka-addr internal://redpanda:29092,external://localhost:9092
     ports:
-      - "9092:9092"   # external
-      - "29092:29092" # internal
+      - "9092:9092"
+      - "29092:29092"
     healthcheck:
       test: ["CMD", "curl", "-f", "localhost:9644/v1/status/ready"]
       start_period: 5s
@@ -19,7 +19,6 @@ services:
     networks:
       - services
 
-        
   console:
     container_name: redpanda-console
     image: docker.arvancloud.ir/redpandadata/console:latest
@@ -38,9 +37,21 @@ services:
     ports:
       - 9100:8080
     networks:
-      services:
+      - services
     depends_on:
       - redpanda
+
+  redpanda_connect:
+    image:  docker.arvancloud.ir/redpandadata/connect:latest
+    container_name: redpanda_connect
+    command: run --chilled
+    networks:
+      - services
+    depends_on:
+      - redpanda
+    volumes:
+      - ../kafka/connect:/connect  # فایل‌های JSON و init script
+    entrypoint: ["/bin/sh", "/connect/init-connectors.sh"]  # خودکار کانکتورها را ثبت کن
 
 networks: 
   services:

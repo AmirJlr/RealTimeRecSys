@@ -1,0 +1,36 @@
+{
+  "index_patterns": ["user_interactions*"],
+  "template": {
+    "mappings": {
+      "properties": {
+        "event_id": {"type": "keyword"},
+        "session_id": {"type": "keyword"},
+        "user_id": {"type": "keyword"},
+        "item_id": {"type": "keyword"},
+        "event_type": {"type": "keyword"},
+        "event_time": {"type": "date"},
+        "event_source": {"type": "keyword"},
+        "user_age_group": {"type": "keyword"},
+        "user_gender": {"type": "keyword"},
+        "user_member_since": {"type": "date"},
+        "item_category": {"type": "keyword"},
+        "item_subcategory": {"type": "keyword"},
+        "item_brand": {"type": "keyword"},
+        "item_rating": {"type": "float"},
+        "item_stock_status": {"type": "keyword"},
+        "base_price": {"type": "float"},
+        "final_price": {"type": "float"},
+        "discount_percent": {"type": "integer"},
+        "currency": {"type": "keyword"},
+        "platform": {"type": "keyword"},
+        "country": {"type": "keyword"},
+        "device_type": {"type": "keyword"},
+        "browser": {"type": "keyword"},
+        "is_late_event": {"type": "boolean"},
+        "preferred_category_action": {"type": "boolean"},
+        "processing_time": {"type": "date"},
+        "ingest_time": {"type": "date"}
+      }
+    }
+  }
+}

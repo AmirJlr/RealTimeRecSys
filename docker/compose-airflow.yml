@@ -29,6 +29,8 @@ x-airflow-common:
     - ${AIRFLOW_PROJ_DIR:-.}/config:/opt/airflow/config
     - ${AIRFLOW_PROJ_DIR:-.}/plugins:/opt/airflow/plugins
     - ${AIRFLOW_PROJ_DIR:-.}/data:/data
+    - ../kafka:/opt/kafka
+
   user: "${AIRFLOW_UID:-50000}:0"
   networks:
     - services
@@ -48,7 +50,7 @@ services:
       - "5454:5432"
     volumes:
       - postgres-db-volume:/var/lib/postgresql/data
-      - ./postgres/init:/docker-entrypoint-initdb.d
+      - ../postgres/init:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "airflow"]
       interval: 10s
@@ -142,7 +144,7 @@ services:
       - "8181:8000"
     environment:
       POSTGRES_HOST: postgres
-      POSTGRES_DB: rec_db
+      POSTGRES_DB: recommendation_db
       POSTGRES_USER: rec_user
       POSTGRES_PASSWORD: rec_pass
       TZ: Asia/Tehran

@@ -14,10 +14,10 @@ services:
     environment:
       - TZ=Asia/Tehran
     volumes:
-      - ./spark/notebooks:/opt/spark/notebooks
-      - ./spark/data:/spark-data
-      - ./spark/app:/spark-app
-      - ./spark/jars:/spark-jars
+      - ../spark/notebooks:/opt/spark/notebooks
+      - ../spark/data:/opt/spark/data
+      - ../spark/app:/opt/spark/app
+      - ../spark/jars:/opt/spark/jars
     networks:
       - services
 
@@ -38,10 +38,10 @@ services:
       --memory 2G
       spark://spark-master:7077
     volumes:
-      - ./spark/notebooks:/opt/spark/notebooks
-      - ./spark/data:/spark-data
-      - ./spark/app:/spark-app
-      - ./spark/jars:/spark-jars
+      - ../spark/notebooks:/opt/spark/notebooks
+      - ../spark/data:/opt/spark/data
+      - ../spark/app:/opt/spark/app
+      - ../spark/jars:/opt/spark/jars
     networks:
       - services
 
@@ -65,10 +65,10 @@ services:
       - PYSPARK_DRIVER_PYTHON_OPTS="notebook"
       - TZ=Asia/Tehran
     volumes:
-      - ./spark/notebooks:/opt/spark/notebooks
-      - ./spark/data:/spark-data
-      - ./spark/app:/spark-app
-      - ./spark/jars:/spark-jars
+      - ../spark/notebooks:/opt/spark/notebooks
+      - ../spark/data:/opt/spark/data
+      - ../spark/app:/opt/spark/app
+      - ../spark/jars:/opt/spark/jars
     networks:
       - services
 

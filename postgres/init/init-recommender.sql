@@ -11,22 +11,22 @@ CREATE USER rec_user WITH PASSWORD 'rec_pass';
 -- ---------------------------------------------------------
 -- 2. Create database and set owner
 -- ---------------------------------------------------------
-CREATE DATABASE rec_db OWNER rec_user;
+CREATE DATABASE recommendation_db OWNER rec_user;
 
 -- Set default timezone for the database
-ALTER DATABASE rec_db SET timezone TO 'Asia/Tehran';
+ALTER DATABASE recommendation_db SET timezone TO 'Asia/Tehran';
 
 
 
 -- ---------------------------------------------------------
 -- 3. Connect to database
 -- ---------------------------------------------------------
-\connect rec_db;
+\connect recommendation_db;
 
 -- ---------------------------------------------------------
 -- 4. Permissions
 -- ---------------------------------------------------------
-GRANT ALL PRIVILEGES ON DATABASE rec_db TO rec_user;
+GRANT ALL PRIVILEGES ON DATABASE recommendation_db TO rec_user;
 GRANT ALL PRIVILEGES ON SCHEMA public TO rec_user;
 
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
@@ -63,28 +63,6 @@ CREATE TABLE IF NOT EXISTS recommendations (
 
 ALTER TABLE recommendations OWNER TO rec_user;
 
-
-
--- ---------------------------------------------------------
--- 5.2 Historical / analytics recommendations (Spark sink)
--- ---------------------------------------------------------
-CREATE TABLE IF NOT EXISTS recommendations_analytics (
-    window_start      TIMESTAMP NOT NULL,
-    window_end        TIMESTAMP NOT NULL,
-    rank              INT, 
-    item_id           TEXT      NOT NULL,
-    item_category     TEXT,
-    item_brand        TEXT,
-    total_score       DOUBLE PRECISION,
-    event_count       INT,
-    unique_users      INT,
-    avg_rating        DOUBLE PRECISION,
-    avg_price         DOUBLE PRECISION, 
-    engagement_rate   DOUBLE PRECISION,
-    processed_at      TIMESTAMP NOT NULL
-);
-
-ALTER TABLE recommendations_analytics OWNER TO rec_user;
 
 
 -- =========================================
@@ -129,17 +107,6 @@ CREATE INDEX IF NOT EXISTS idx_recommendations_category
 
 CREATE INDEX IF NOT EXISTS idx_recommendations_processed_at
     ON recommendations (processed_at);
-
-
--- ------------------------
--- Analytics indexes
--- ------------------------
-CREATE INDEX IF NOT EXISTS idx_reco_analytics_window
-    ON recommendations_analytics (window_end);
-
-CREATE INDEX IF NOT EXISTS idx_reco_analytics_item
-    ON recommendations_analytics (item_id);
-
 
 
 CREATE INDEX IF NOT EXISTS idx_daily_popularity_day

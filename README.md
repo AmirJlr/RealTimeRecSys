@@ -8,6 +8,8 @@ Real-time recommendation engine using Spark Structured Streaming, Kafka (Redpand
 - **Kafka / Redpanda** (Event Bus)
 - **PostgreSQL** (Storage)
 - **FastAPI** (Serving Layer)
+- **Elastic & Kibana** (Real-time Dashboards)
+- **Clickhouse** (OLAP)
 - **Docker & Docker Compose**
 
 ## System Architecture
@@ -21,29 +23,36 @@ Real-time recommendation engine using Spark Structured Streaming, Kafka (Redpand
               ▼
      [Redpanda / Kafka]
               │
-      ┌───────┼───────────────────────────────┐
-      │       │                               │
-      │       ▼                               ▼
-      │ [Spark Streaming]            [ClickHouse]
-      │ (Windowed Aggregation)       (Raw Events)
-      │       │
-      │       ▼
-      │ [PostgreSQL]
-      │ (Hot Aggregates)
-      │       │
-      │       └──(Query)
-      │               │
-      │               ▼
-      │           [FastAPI]
-      │               │
-      │               ▼
-      │           [End User]
-      │
-      └───────────────▶ [Elasticsearch]
-                            │
-                            ▼
-                        [Kibana]
-
+      ┌───────────────┬───────────────────────────────┐
+      │               │                               │
+      ▼               ▼                               ▼
+(Kafka Connect)  [Spark Streaming]               (Kafka Connect)
+  │               (Windowed Aggregation)              │
+  │                        │                          │
+  ▼                        ▼                          ▼
+[Elasticsearch]       [PostgreSQL]              [ClickHouse]
+      │                 (Hot Aggregates)         (Raw Events)
+      ▼                        │                     │
+   [Kibana]                    │                     │
+                                │                     ▼
+                                │          [Airflow DAGs for Aggregations]
+                                │                 ├── Daily Aggregation
+                                │                 ├── Weekly Aggregation
+                                │                 ├── Monthly Aggregation
+                                │                 └── Cleanup Old Data
+                                │                     │
+                                ▼                     ▼
+                                
+                              [PostgreSQL    |    Clickhouse ]
+                                             │
+                                             └──(Query)
+                                                   │
+                                                   ▼
+                                                [FastAPI]
+                                                   │
+                                                   ▼
+                                                [End User]
+                     
 [Airflow]
    ├── Trigger User Simulator
    ├── Health Checks
@@ -51,9 +60,9 @@ Real-time recommendation engine using Spark Structured Streaming, Kafka (Redpand
    └── Cleanup Hot Tables
 
 
-==>> Realtime path  → Spark → Postgres → FastAPI
-==>> Batch path     → ClickHouse ← Airflow
-==>> FastAPI        → combine results → User
+==>> Realtime path      → Spark → PostgreSQL → FastAPI
+==>> Batch path         → ClickHouse ← Airflow → PostgreSQL → FastAPI
+==>> Observability      → Elasticsearch + Kibana (Realtime Dashboard)
 ```
 
 ### Components
@@ -66,7 +75,7 @@ Real-time recommendation engine using Spark Structured Streaming, Kafka (Redpand
    - Serves a real-time HTML dashboard.
 
 3. **Orchestration (Airflow)**:
-   - **Daily Aggregation**: Aggregates granular real-time data into daily summaries for long-term analytics.
+   - **Daily Aggregation**: Aggregates granular real-time data into daily summaries for long-term analytics_db.
    - **Maintenance**: Monitors stream health and cleans up old high-volume real-time data.
 
 ## Configuration
@@ -76,7 +85,7 @@ Real-time recommendation engine using Spark Structured Streaming, Kafka (Redpand
 
 1. **Start Infrastructure**
    ```bash
-   docker compose -f compose-airflow.yml -f compose-redpanda.yml -f compose-spark.yaml up -d --build
+   docker compose -f compose-airflow.yml -f compose-redpanda.yml -f compose-spark.yaml -f compose-elastic.yml -f compose-clickhouse.yml up -d 
    ```
 
 2. **Access Services**

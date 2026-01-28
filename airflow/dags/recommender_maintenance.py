@@ -18,31 +18,29 @@ def recommender_maintenance():
 
     @task
     def validate_stream_health():
-        """Check if Spark has written data in the last 10 minutes"""
+        """Check if Spark has written data in the last 20 minutes"""
         hook = PostgresHook(postgres_conn_id="postgres_rec")
         
         result = hook.get_first("SELECT MAX(processed_at) FROM recommendations")
         last_processed_at = result[0] if result and result[0] else None
 
         if last_processed_at is None:
-            raise AirflowFailException("Table 'recommendations' is empty. Spark might be down!")
+            raise AirflowFailException(
+                "Table 'recommendations' is empty. Spark might be down!"
+            )
 
-        
-        # Using configured timezone
         local_tz = pendulum.timezone("Asia/Tehran")
         now = pendulum.now(local_tz)
-        
-        # Ensure last_processed_at is aware
-        if last_processed_at.tzinfo is None:
-             # Use pendulum.instance to convert naive datetime to aware pendulum datetime
-             last_processed_at = pendulum.instance(last_processed_at, tz=local_tz)
-        else:
-             # Convert to the same timezone to be safe
-             last_processed_at = pendulum.instance(last_processed_at).in_timezone(local_tz)
 
-        if last_processed_at < now - timedelta(minutes=10):
+        if last_processed_at.tzinfo is None:
+            last_processed_at = pendulum.instance(last_processed_at, tz=local_tz)
+        else:
+            last_processed_at = pendulum.instance(last_processed_at).in_timezone(local_tz)
+
+        # اجازه‌ی lag تا 20 دقیقه
+        if last_processed_at < now - timedelta(minutes=20):
             raise AirflowFailException(
-                f"Streaming delay detected! Last update was at {last_processed_at}. "
+                f"🚨 Streaming delay detected! Last update was at {last_processed_at}. "
                 "Check Spark Streaming logs."
             )
 
@@ -50,7 +48,10 @@ def recommender_maintenance():
     def cleanup_old_realtime_data():
         """Cleanup old real-time records to maintain query performance"""
         hook = PostgresHook(postgres_conn_id="postgres_rec")
-        hook.run("DELETE FROM recommendations WHERE window_end < NOW() - INTERVAL '2 hours'")
+        hook.run("""
+            DELETE FROM recommendations 
+            WHERE window_end < NOW() - INTERVAL '6 hours'
+        """)
 
     validate_stream_health() >> cleanup_old_realtime_data()
 
