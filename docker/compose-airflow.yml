@@ -144,7 +144,7 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile.fastapi
-    container_name: rec_api
+    container_name: FastAPI
     ports:
       - "8181:8000"
     environment:

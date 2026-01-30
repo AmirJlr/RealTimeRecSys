@@ -161,7 +161,7 @@ with DAG(
                 item_category,
                 item_brand,
                 -- Scoring logic: weight purchases, clicks and views
-                (purchases * 10 + clicks * 2 + views * 1) as total_score,
+                (purchases * 10 + clicks * 3 + views * 1) as total_score,
                 total_events,
                 unique_users,
                 avg_rating
@@ -296,7 +296,7 @@ with DAG(
             SELECT
                 week,
                 item_category,
-                SUM(purchases * 10 + clicks * 2 + views * 1) AS total_score,
+                SUM(purchases * 10 + clicks * 3 + views * 1) AS total_score,
                 SUM(total_events) AS total_events,
                 MAX(unique_users) AS unique_users,
                 AVG(avg_rating) AS avg_rating

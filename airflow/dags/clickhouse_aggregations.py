@@ -222,7 +222,7 @@ with DAG(
 
             now() AS processed_at
         FROM analytics_db.raw_events
-        WHERE event_time >= today() - INTERVAL 7 DAY
+        WHERE event_time >= toStartOfWeek(yesterday())
         GROUP BY
             week, item_id, item_category, item_brand
         """

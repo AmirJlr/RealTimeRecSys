@@ -1,25 +1,46 @@
 import clickhouse_connect
+import asyncio
 from config import CLICKHOUSE_HOST, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD, CLICKHOUSE_DB, CLICKHOUSE_HTTP_PORT
 
-
-client = clickhouse_connect.get_client(
-    host=CLICKHOUSE_HOST,      
-    port=CLICKHOUSE_HTTP_PORT,            
-    username=CLICKHOUSE_USER,
-    password=CLICKHOUSE_PASSWORD,
-    database=CLICKHOUSE_DB
-)
-
-
-def get_clickhouse_client():
-    return client
-
-
-async def get_analytical_data(query: str):
+class ClickHouseDatabase:
     """
-    Executes a query on ClickHouse and returns the results as a list of dictionaries.
+    ClickHouse database handler with a consistent interface for the FastAPI app.
+    Uses clickhouse-connect (synchronous) but wraps calls in executors for async compatibility.
     """
-    result = client.query(query)
-    # result.result_rows is a list of tuples
-    # result.column_names is a list of column names
-    return [dict(zip(result.column_names, row)) for row in result.result_rows]
+    def __init__(self):
+        self.client = None
+
+    async def connect(self):
+        """Initialize ClickHouse connection."""
+        if not self.client:
+            self.client = clickhouse_connect.get_client(
+                host=CLICKHOUSE_HOST,
+                port=CLICKHOUSE_HTTP_PORT,
+                username=CLICKHOUSE_USER,
+                password=CLICKHOUSE_PASSWORD,
+                database=CLICKHOUSE_DB
+            )
+        return self.client
+
+    async def disconnect(self):
+        """Close ClickHouse connection."""
+        if self.client:
+            self.client.close()
+            self.client = None
+
+    async def fetch_all(self, query: str):
+        """
+        Executes a query and returns results as a list of dictionaries.
+        Runs the blocking call in a thread pool to avoid blocking the event loop.
+        """
+        if not self.client:
+            await self.connect()
+            
+        loop = asyncio.get_event_loop()
+        # client.query is blocking, so we run it in an executor
+        result = await loop.run_in_executor(None, self.client.query, query)
+        
+        return [dict(zip(result.column_names, row)) for row in result.result_rows]
+
+# Singleton instance
+ch_db = ClickHouseDatabase()

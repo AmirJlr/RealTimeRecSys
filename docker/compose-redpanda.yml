@@ -73,6 +73,8 @@ services:
       CONNECT_CONFIG_PROVIDERS_ENV_CLASS: "org.apache.kafka.common.config.provider.EnvVarConfigProvider"
       # Pass required env vars
       ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
     volumes:
       - ../kafka/connect:/connect
       - certs:/usr/share/elasticsearch/config/certs
@@ -88,6 +90,8 @@ services:
       wait"]
 
   data-simulator:
+    env_file:
+      - ../.env
     build:
       context: ..
       dockerfile: docker/Dockerfile.producer
