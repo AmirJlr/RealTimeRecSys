@@ -12,3 +12,4 @@ findspark>=2.0.1
 kafka-python 
 faker
 psycopg2-binary
+python-dotenv

@@ -8,10 +8,16 @@ from collections import defaultdict
 from kafka import KafkaProducer
 from faker import Faker
 import os
-try:
-    from .utils import get_user_profile, get_item_details, generate_session_id
-except (ImportError, ValueError):
-    from utils import get_user_profile, get_item_details, generate_session_id
+
+from .utils import (
+        get_user_profile, 
+        get_item_details, 
+        generate_session_id,
+        ITEM_CATEGORIES,
+        CATEGORY_WEIGHTS,
+        CATEGORY_PRICE_RANGES
+)
+
 from config import KAFKA_BOOTSTRAP_SERVERS
 
 # --------------------
@@ -42,25 +48,8 @@ fake = Faker()
 USERS = [f"user_{i}" for i in range(1, 501)]
 ITEMS = [f"item_{i}" for i in range(1, 201)]
 
-ITEM_CATEGORIES = [
-    "electronics", "clothing", "books", "home",
-    "sports", "beauty", "toys", "food"
-]
-CATEGORY_WEIGHTS = [0.2, 0.25, 0.15, 0.1, 0.1, 0.1, 0.05, 0.05]
-
 COUNTRIES = ["IR", "US", "DE", "TR", "AE", "GB", "FR", "CA"]
 COUNTRY_WEIGHTS = [0.6, 0.1, 0.08, 0.07, 0.05, 0.04, 0.03, 0.03]
-
-CATEGORY_PRICE_RANGES = {
-    "electronics": (100, 2000),
-    "clothing": (20, 300),
-    "books": (10, 100),
-    "home": (50, 800),
-    "sports": (30, 600),
-    "beauty": (15, 250),
-    "toys": (10, 150),
-    "food": (5, 80)
-}
 
 EVENT_TYPES = ["view", "click", "wishlist_add", "add_to_cart", "purchase"]
 

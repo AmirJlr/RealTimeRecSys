@@ -46,9 +46,22 @@ A complete end-to-end recommendation engine providing both real-time personalize
    Create a `.env` file in the root directory based on project credentials.
 
 2. **Start Infrastructure**
+   Initialize Volumes : Ensure the Elasticsearch certs volume is ready:
+   ```bash
+   docker volume create certs
+   ```
+
+   To ensure all environment variables are correctly loaded from the root `.env` file, use the `--env-file` flag:
+
+   **From Project Root:**
+   ```bash
+   docker compose --env-file .env -f docker/compose-redpanda.yml -f docker/compose-spark.yml -f docker/compose-airflow.yml -f docker/compose-clickhouse.yml -f docker/compose-elastic.yml up -d
+   ```
+
+   **From `docker/` folder:**
    ```bash
    cd docker
-   docker compose -f compose-redpanda.yml -f compose-spark.yml -f compose-airflow.yml -f compose-clickhouse.yml -f compose-elastic.yml up -d
+   docker compose --env-file ../.env -f compose-redpanda.yml -f compose-spark.yml -f compose-airflow.yml -f compose-clickhouse.yml -f compose-elastic.yml up -d
    ```
 
 3. **Access Services**

@@ -1,5 +1,7 @@
 services:
   clickhouse:
+    env_file:
+      - ../.env
     image: docker.arvancloud.ir/clickhouse/clickhouse-server:latest
     container_name: clickhouse-server
     restart: always

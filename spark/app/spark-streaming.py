@@ -2,96 +2,74 @@ from pyspark.sql import SparkSession
 from pyspark.sql.types import *
 from pyspark.sql.functions import *
 from pyspark.sql.window import Window
-from datetime import datetime, timezone
-import os
 import psycopg2
-from pyspark.sql.functions import col, lit, row_number
-from pyspark.sql.window import Window
-from datetime import datetime, timezone
-
 from elasticsearch import Elasticsearch, helpers
-
 from config import (
-    POSTGRES_HOST,
-    POSTGRES_DB,
-    POSTGRES_USER,
-    POSTGRES_PASSWORD,
-    POSTGRES_JDBC_URL,
-    ELASTIC_URL,
-    KAFKA_BOOTSTRAP_SERVERS,
-    SPARK_MASTER,
+    POSTGRES_HOST, POSTGRES_DB, POSTGRES_USER, 
+    POSTGRES_PASSWORD, POSTGRES_JDBC_URL,
+    ELASTIC_URL, KAFKA_BOOTSTRAP_SERVERS, SPARK_MASTER,
 )
 
 # --------------------
-# Spark session
+# 1. Spark Session
 # --------------------
 spark = (
     SparkSession.builder.master(SPARK_MASTER)
     .appName("Streaming-Recommender")
     .config("spark.executor.memory", "1g")
-    .config("spark.executor.cores", "2")
-    .config("spark.sql.shuffle.partitions", "4")
+    .config("spark.sql.shuffle.partitions", "4") 
     .config("spark.sql.session.timeZone", "Asia/Tehran")
-    .config(
-        "spark.jars.packages",
-        "org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.1,org.postgresql:postgresql:42.7.2",
-    )
+    .config("spark.jars.packages", "org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.1,org.postgresql:postgresql:42.7.2")
     .getOrCreate()
 )
-
 spark.sparkContext.setLogLevel("ERROR")
 
+# --------------------
+# 2. Event Schema (Unchanged as requested)
+# --------------------
+schema = StructType([
+    StructField("event_id", StringType()),
+    StructField("session_id", StringType()),
+    StructField("user_id", StringType()),
+    StructField("item_id", StringType()),
+    StructField("event_type", StringType()),
+    StructField("event_time", StringType()),
+    StructField("event_source", StringType()),
+    StructField("user_age_group", StringType()),
+    StructField("user_gender", StringType()),
+    StructField("user_member_since", StringType()),
+    StructField("item_category", StringType()),
+    StructField("item_subcategory", StringType()),
+    StructField("item_brand", StringType(), nullable=True),
+    StructField("item_rating", DoubleType(), nullable=True),
+    StructField("item_stock_status", StringType()),
+    StructField("base_price", DoubleType()),
+    StructField("final_price", DoubleType(), nullable=True),
+    StructField("discount_percent", DoubleType(), nullable=True),
+    StructField("currency", StringType()),
+    StructField("platform", StringType()),
+    StructField("country", StringType()),
+    StructField("device_type", StringType()),
+    StructField("browser", StringType(), nullable=True),
+    StructField("is_late_event", BooleanType()),
+    StructField("preferred_category_action", BooleanType()),
+    StructField("processing_time", StringType()),
+])
 
 # --------------------
-# Event schema
-# --------------------
-schema = StructType(
-    [
-        StructField("event_id", StringType()),
-        StructField("session_id", StringType()),
-        StructField("user_id", StringType()),
-        StructField("item_id", StringType()),
-        StructField("event_type", StringType()),
-        StructField("event_time", StringType()),
-        StructField("event_source", StringType()),
-        StructField("user_age_group", StringType()),
-        StructField("user_gender", StringType()),
-        StructField("user_member_since", StringType()),
-        StructField("item_category", StringType()),
-        StructField("item_subcategory", StringType()),
-        StructField("item_brand", StringType(), nullable=True),
-        StructField("item_rating", DoubleType(), nullable=True),
-        StructField("item_stock_status", StringType()),
-        StructField("base_price", DoubleType()),
-        StructField("final_price", DoubleType(), nullable=True),
-        StructField("discount_percent", DoubleType(), nullable=True),
-        StructField("currency", StringType()),
-        StructField("platform", StringType()),
-        StructField("country", StringType()),
-        StructField("device_type", StringType()),
-        StructField("browser", StringType(), nullable=True),
-        StructField("is_late_event", BooleanType()),
-        StructField("preferred_category_action", BooleanType()),
-        StructField("processing_time", StringType()),
-    ]
-)
-
-
-# --------------------
-# Read from Kafka
+# 3. Read from Kafka
 # --------------------
 raw_df = (
     spark.readStream.format("kafka")
     .option("kafka.bootstrap.servers", KAFKA_BOOTSTRAP_SERVERS)
     .option("subscribe", "user_interactions")
-    .option("startingOffsets", "latest")
+    .option("startingOffsets", "earliest")
     .option("failOnDataLoss", "false")
     .load()
 )
 
-
 # --------------------
-# Parse and normalize
+# 4. Parse and Normalize
 # --------------------
 events_df = (
     raw_df.select(from_json(col("value").cast("string"), schema).alias("e"))
@@ -101,9 +79,8 @@ events_df = (
     .fillna({"item_rating": 3.0, "final_price": 0.0, "item_brand": "unknown"})
 )
 
-
 # --------------------
-# Event weighting logic
+# 5. Event Weighting & Aggregation
 # --------------------
 weighted_df = events_df.withColumn(
     "event_weight",
@@ -116,20 +93,14 @@ weighted_df = events_df.withColumn(
         .otherwise(1)
     )
     * when(col("preferred_category_action"), 2).otherwise(1)
-    * when(col("final_price") > 0, log10(col("final_price") + 1)).otherwise(1),
+    * when(col("final_price") > 0, log10(col("final_price") + 1)).otherwise(1)
 )
 
-
-# --------------------
-# Aggregation with Watermark
-# --------------------
 popularity_df = (
     weighted_df.withWatermark("event_ts", "15 minutes")
     .groupBy(
         window("event_ts", "10 minutes", "5 minutes"),
-        "item_id",
-        "item_category",
-        "item_brand",
+        "item_id", "item_category", "item_brand"
     )
     .agg(
         sum("event_weight").alias("total_score"),
@@ -140,182 +111,109 @@ popularity_df = (
     )
     .withColumn(
         "engagement_rate",
-        when(
-            col("unique_users") > 0, col("event_count") / col("unique_users")
-        ).otherwise(0),
+        when(col("unique_users") > 0, col("event_count") / col("unique_users")).otherwise(0)
     )
 )
 
-
 # --------------------
-# PostgreSQL config
-# --------------------
-POSTGRES_URL = POSTGRES_JDBC_URL
-POSTGRES_OPTS = {
-    "user": POSTGRES_USER,
-    "password": POSTGRES_PASSWORD,
-    "driver": "org.postgresql.Driver",
-}
-
-# --------------------
-# Elasticsearch config
+# 6. Sinks Configurations
 # --------------------
 ES_INDEX = "realtime_recommendations"
 es_client = Elasticsearch(ELASTIC_URL)
 
-
-# =========================================================
-# 1. Prepare Hot Aggregates (Top-N per window)
-# =========================================================
-def prepare_hot_batch(batch_df):
-    """
-    Prepare ranked + deduplicated Top-N dataframe per window
-    """
-    final_batch = batch_df.select(
-        col("window.start").alias("window_start"),
-        col("window.end").alias("window_end"),
-        "item_id",
-        "item_category",
-        "item_brand",
-        "total_score",
-        "event_count",
-        "unique_users",
-        "avg_rating",
-        "avg_price",
-        "engagement_rate",
-        current_timestamp().alias("processed_at"),
-    )
-
-    # Ranking
-    rank_window = Window.partitionBy("window_start").orderBy(
-        col("total_score").desc()
-    )
-
-    ranked_df = final_batch.withColumn("rank", row_number().over(rank_window))
-
-    # Keep only Top 15
-    top15_df = ranked_df.filter(col("rank") <= 15)
-
-    # Dedup (one row per window + item)
-    dedup_window = Window.partitionBy("window_start", "item_id").orderBy(
-        col("total_score").desc()
-    )
-
-    clean_df = (
-        top15_df.withColumn("_row_num", row_number().over(dedup_window))
-        .filter(col("_row_num") == 1)
-        .drop("_row_num")
-    )
-
-    return clean_df
-
-
-# =========================================================
-# 2. Write to PostgreSQL (UPSERT)
-# =========================================================
-def write_to_postgres(clean_df):
-    """
-    Upsert hot aggregates into PostgreSQL
-    """
-
-    # Write temp table
-    clean_df.write.format("jdbc").mode("overwrite").options(
-        url=POSTGRES_URL, dbtable="recommendations_temp", **POSTGRES_OPTS
-    ).save()
-
-    # Execute UPSERT
-    conn = psycopg2.connect(
-        host=POSTGRES_HOST,
-        database=POSTGRES_DB,
-        user=POSTGRES_USER,
-        password=POSTGRES_PASSWORD,
-    )
-
-    cur = conn.cursor()
-
-    upsert_query = """
-        INSERT INTO recommendations (
-            window_start, window_end, item_id, item_category, 
-            item_brand, total_score, event_count, unique_users, 
-            avg_rating, avg_price, engagement_rate, processed_at, rank
-        ) 
-        SELECT * FROM recommendations_temp
-        ON CONFLICT (window_start, item_id) 
-        DO UPDATE SET 
-            total_score = EXCLUDED.total_score,
-            event_count = EXCLUDED.event_count,
-            unique_users = EXCLUDED.unique_users,
-            avg_rating = EXCLUDED.avg_rating,
-            engagement_rate = EXCLUDED.engagement_rate,
-            rank = EXCLUDED.rank,
-            processed_at = EXCLUDED.processed_at;
-    """
-
-    cur.execute(upsert_query)
-    conn.commit()
-
-    cur.close()
-    conn.close()
-
-
-# =========================================================
-# 3. Write to Elasticsearch (Realtime Dashboard)
-# =========================================================
-def write_to_elasticsearch(clean_df):
-    """
-    Index hot aggregates into Elasticsearch for realtime dashboard
-    """
-
-    records = clean_df.toJSON().collect()
-
-    actions = []
-    for r in records:
-        actions.append(
-            {
-                "_index": ES_INDEX,
-                "_source": r,
-            }
-        )
-
-    if actions:
-        helpers.bulk(es_client, actions)
-
-
-# =========================================================
-# 4. Main foreachBatch function
-# =========================================================
-def write_to_postgres_and_elastic(batch_df, batch_id):
+# --------------------
+# 7. Batch Processing Function
+# --------------------
+def process_batch(batch_df, batch_id):
     if batch_df.isEmpty():
         return
 
+    # Cache to prevent re-computation for two sinks
     batch_df.cache()
-
+    conn = None
+    
     try:
-        # Prepare data
-        clean_df = prepare_hot_batch(batch_df)
+        # Prepare Ranked Data (Top 15)
+        rank_window = Window.partitionBy("window.start").orderBy(col("total_score").desc())
+        
+        final_clean_df = batch_df.select(
+            col("window.start").alias("window_start"),
+            col("window.end").alias("window_end"),
+            "item_id", "item_category", "item_brand",
+            "total_score", "event_count", "unique_users",
+            "avg_rating", "avg_price", "engagement_rate",
+            current_timestamp().alias("processed_at")
+        ).withColumn("rank", row_number().over(rank_window)) \
+         .filter(col("rank") <= 15)
 
-        # Write sinks
-        write_to_postgres(clean_df)
-        write_to_elasticsearch(clean_df)
+        # A) POSTGRES SINK (UPSERT)
+        temp_table_name = f"recommendations_temp_{batch_id}"
+        
+        final_clean_df.write.format("jdbc").mode("overwrite").options(
+            url=POSTGRES_JDBC_URL, dbtable=temp_table_name, 
+            user=POSTGRES_USER, password=POSTGRES_PASSWORD, 
+            driver="org.postgresql.Driver"
+        ).save()
 
-        print(f"Batch {batch_id}: Postgres + Elasticsearch updated successfully.")
+        conn = psycopg2.connect(
+            host=POSTGRES_HOST, database=POSTGRES_DB, 
+            user=POSTGRES_USER, password=POSTGRES_PASSWORD
+        )
+        cur = conn.cursor()
+
+        upsert_query = f"""
+            INSERT INTO recommendations (
+                window_start, window_end, item_id, item_category, 
+                item_brand, total_score, event_count, unique_users, 
+                avg_rating, avg_price, engagement_rate, processed_at, rank
+            ) 
+            SELECT window_start, window_end, item_id, item_category, 
+                   item_brand, total_score, event_count, unique_users, 
+                   avg_rating, avg_price, engagement_rate, processed_at, rank 
+            FROM {temp_table_name}
+            ON CONFLICT (window_start, item_id) 
+            DO UPDATE SET 
+                total_score = EXCLUDED.total_score,
+                event_count = EXCLUDED.event_count,
+                unique_users = EXCLUDED.unique_users,
+                avg_rating = EXCLUDED.avg_rating,
+                engagement_rate = EXCLUDED.engagement_rate,
+                rank = EXCLUDED.rank,
+                processed_at = EXCLUDED.processed_at;
+                
+            DROP TABLE {temp_table_name};
+        """
+        cur.execute(upsert_query)
+        conn.commit()
+        cur.close()
+
+        # B) ELASTICSEARCH SINK
+        records = final_clean_df.toJSON().collect()
+        actions = [{"_index": ES_INDEX, "_source": r} for r in records]
+        if actions:
+            helpers.bulk(es_client, actions)
+
+        print(f"✅ Batch {batch_id} processed successfully.")
 
     except Exception as e:
-        print(f"Error in Batch {batch_id}: {str(e)}")
-
+        print(f"❌ Error in Batch {batch_id}: {str(e)}")
     finally:
+        if conn:
+            conn.close()
         batch_df.unpersist()
 
+# --------------------
+# 8. Start Query
+# --------------------
 
-# =========================================================
-# 5. Start Streaming
-# =========================================================
-print("🚀 Recommendation Engine is Live...")
+
+print("🚀 Streaming Recommendation Engine started...")
 
 query = (
-    popularity_df.writeStream.outputMode("update")
-    .foreachBatch(write_to_postgres_and_elastic)
-    .option("checkpointLocation", "/tmp/spark-final-checkpoint")
+    popularity_df.writeStream
+    .outputMode("update")
+    .foreachBatch(process_batch)
+    .option("checkpointLocation", "/opt/spark/data/checkpoints/recommender")
     .trigger(processingTime="30 seconds")
     .start()
 )

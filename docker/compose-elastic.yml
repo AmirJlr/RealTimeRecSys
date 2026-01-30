@@ -1,5 +1,7 @@
 services:
   setup:
+    env_file:
+      - ../.env
     image: docker.arvancloud.ir/library/elasticsearch:${STACK_VERSION}
     volumes:
       - certs:/usr/share/elasticsearch/config/certs
@@ -55,6 +57,8 @@ services:
       retries: 120
 
   es01:
+    env_file:
+      - ../.env
     depends_on:
       setup:
         condition: service_healthy
@@ -64,6 +68,8 @@ services:
     volumes:
       - certs:/usr/share/elasticsearch/config/certs
       - esdata01:/usr/share/elasticsearch/data
+    networks:
+      - services
     ports:
       - ${ES_PORT}:9200
     environment:
@@ -99,6 +105,8 @@ services:
       retries: 120
 
   kibana:
+    env_file:
+      - ../.env
     depends_on:
       es01:
         condition: service_healthy
@@ -110,6 +118,8 @@ services:
       - kibanadata:/usr/share/kibana/data
     ports:
       - ${KIBANA_PORT}:5601
+    networks:
+      - services
     environment:
       - SERVERNAME=kibana
       - ELASTICSEARCH_HOSTS=https://es01:9200
@@ -131,6 +141,8 @@ services:
       retries: 120
 
   apm-server:
+    env_file:
+      - ../.env
     image: elastic/apm-server:${STACK_VERSION}
     ports:
       - 8082:8200
@@ -142,6 +154,8 @@ services:
       - SETUP_KIBANA=true  # will create APM index patterns in Kibana automatically
     depends_on:
       - es01
+    networks:
+      - services
 
 volumes:
   certs:
@@ -150,3 +164,7 @@ volumes:
     driver: local
   kibanadata:
     driver: local
+
+networks: 
+  services:
+    name: ${APP_NAME:-AmiR}_network

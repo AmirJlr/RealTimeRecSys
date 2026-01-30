@@ -1,25 +1,15 @@
 {
-  "name": "clickhouse-sink",
-  "config": {
-    "connector.class": "com.altinity.clickhouse.sink.ClickHouseSinkConnector",
-    "tasks.max": "1",
-
-    "topics": "user_interactions",
-
-    "clickhouse.server.url": "http://clickhouse:8123",
-    "clickhouse.database": "analytics_db",
-    "clickhouse.username": "rec_user",
-    "clickhouse.password": "rec_pass",
-
-    "clickhouse.table": "raw_events",
-
-    "insert.batch.size": "5000",
-    "insert.interval.ms": "1000",
-
-    "value.converter.schemas.enable": "false",
-
-    "auto.create.tables": "true",
-    "auto.evolve": "true"
-  }
+  "connector.class": "com.altinity.clickhouse.sink.ClickHouseSinkConnector",
+  "tasks.max": "1",
+  "topics": "user_interactions",
+  "clickhouse.server.url": "http://clickhouse:8123",
+  "clickhouse.database": "analytics_db",
+  "clickhouse.user": "rec_user",
+  "clickhouse.password": "rec_pass",
+  "clickhouse.table": "raw_events",
+  "buffer.count": "5000",
+  "buffer.flush.time.ms": "1000",
+  "value.converter.schemas.enable": "false",
+  "auto.create.tables": "true",
+  "auto.evolve": "true"
 }
-

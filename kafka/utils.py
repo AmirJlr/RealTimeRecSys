@@ -2,6 +2,26 @@ import random
 import time
 from faker import Faker
 
+# --------------------
+# Domain configuration
+# --------------------
+ITEM_CATEGORIES = [
+    "electronics", "clothing", "books", "home",
+    "sports", "beauty", "toys", "food"
+]
+
+CATEGORY_WEIGHTS = [0.2, 0.25, 0.15, 0.1, 0.1, 0.1, 0.05, 0.05]
+
+CATEGORY_PRICE_RANGES = {
+    "electronics": (100, 2000),
+    "clothing": (20, 300),
+    "books": (10, 100),
+    "home": (50, 800),
+    "sports": (30, 600),
+    "beauty": (15, 250),
+    "toys": (10, 150),
+    "food": (5, 80)
+}
 
 # --------------------
 # Helper functions

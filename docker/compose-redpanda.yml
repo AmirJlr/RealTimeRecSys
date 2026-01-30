@@ -42,13 +42,15 @@ services:
       - redpanda
 
   kafka_connect:
-    image: docker.arvancloud.ir/confluentinc/cp-kafka-connect:7.5.0
+    env_file:
+      - ../.env
+    image: confluentinc/cp-kafka-connect:latest
     container_name: kafka_connect
     networks:
       - services
     depends_on:
       - redpanda
-      - es01
+      # - es01
     environment:
       CONNECT_BOOTSTRAP_SERVERS: "redpanda:29092"
       CONNECT_REST_ADVERTISED_HOST_NAME: "kafka_connect"
@@ -80,14 +82,32 @@ services:
     entrypoint: ["/bin/sh", "-c", "
       confluent-hub install --no-prompt confluentinc/kafka-connect-elasticsearch:14.0.12 &&
       confluent-hub install --no-prompt altinity/clickhouse-kafka-connect:1.1.0 &&
-      /etc/confluent/docker/run & 
+      chmod +x /connect/init-connectors.sh && 
+      (/etc/confluent/docker/run &) && 
       /connect/init-connectors.sh && 
       wait"]
 
-networks: 
+  data-simulator:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.producer
+    container_name: data-simulator
+    restart: always
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=redpanda:29092
+      - TZ=Asia/Tehran
+    volumes:
+      - ../kafka:/app
+    networks:
+      - services
+    depends_on:
+      redpanda:
+        condition: service_healthy 
+
+networks:
   services:
     name: ${APP_NAME:-AmiR}_network
 
 volumes:
   certs:
-    external: true
+    driver: local

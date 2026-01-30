@@ -2,6 +2,8 @@
 
 x-airflow-common:
   &airflow-common
+  env_file:
+    - ../.env
   image: ${AIRFLOW_IMAGE_NAME:-docker.arvancloud.ir/apache/airflow:3.0.6}
   build:
       context: ..
@@ -29,10 +31,8 @@ x-airflow-common:
     - ../airflow/config:/opt/airflow/config
     - ../airflow/plugins:/opt/airflow/plugins
     - ../airflow/data:/opt/airflow/data
-    - ../kafka:/opt/kafka
     - ../config.py:/opt/airflow/dags/config.py
     - ../.env:/opt/airflow/dags/.env
-    - /var/run/docker.sock:/var/run/docker.sock
 
   user: "${AIRFLOW_UID:-50000}:0"
   networks:
@@ -50,7 +50,7 @@ services:
       POSTGRES_PASSWORD: airflow
       POSTGRES_DB: airflow
     ports:
-      - "5454:5432"
+      - "5432:5432"
     volumes:
       - postgres-db-volume:/var/lib/postgresql/data
       - ../postgres/init:/docker-entrypoint-initdb.d
@@ -139,6 +139,8 @@ services:
     user: "0:0"
 
   api:
+    env_file:
+      - ../.env
     build:
       context: ..
       dockerfile: docker/Dockerfile.fastapi

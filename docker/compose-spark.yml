@@ -1,5 +1,7 @@
 services:
   spark-master:
+    env_file:
+      - ../.env
     build:
       context: ..
       dockerfile: docker/Dockerfile.spark
@@ -8,20 +10,19 @@ services:
     ports:
       - "9080:8080"  # Spark master UI
       - "7077:7077"  # Spark master RPC
-    command: >
-      bash -c "bin/spark-class org.apache.spark.deploy.master.Master
-               --host spark-master --port 7077 --webui-port 8080"
+    command: bin/spark-class org.apache.spark.deploy.master.Master --host spark-master --port 7077 --webui-port 8080
     environment:
       - TZ=Asia/Tehran
     volumes:
       - ../spark/notebooks:/opt/spark/notebooks
       - ../spark/data:/opt/spark/data
       - ../spark/app:/opt/spark/app
-      - ../spark/jars:/opt/spark/jars
     networks:
       - services
 
   spark-worker:
+    env_file:
+      - ../.env
     build:
       context: ..
       dockerfile: docker/Dockerfile.spark
@@ -31,21 +32,17 @@ services:
       - spark-master
     ports:
       - "9081:8081"  # Spark worker UI
-    command: >
-      bin/spark-class org.apache.spark.deploy.worker.Worker
-      --webui-port 8081
-      --cores 2
-      --memory 2G
-      spark://spark-master:7077
+    command: bin/spark-class org.apache.spark.deploy.worker.Worker --webui-port 8081 --cores 2 --memory 2G spark://spark-master:7077
     volumes:
       - ../spark/notebooks:/opt/spark/notebooks
       - ../spark/data:/opt/spark/data
       - ../spark/app:/opt/spark/app
-      - ../spark/jars:/opt/spark/jars
     networks:
       - services
 
   jupyter:
+    env_file:
+      - ../.env
     build:
       context: ..
       dockerfile: docker/Dockerfile.spark
@@ -68,7 +65,31 @@ services:
       - ../spark/notebooks:/opt/spark/notebooks
       - ../spark/data:/opt/spark/data
       - ../spark/app:/opt/spark/app
-      - ../spark/jars:/opt/spark/jars
+    networks:
+      - services
+
+  spark-streaming:
+    image: iamirjb/spark4:apache
+    container_name: spark-streaming-job
+    depends_on:
+      - spark-master
+      - spark-worker
+    environment:
+      - TZ=Asia/Tehran
+      - PYSPARK_PYTHON=python3
+      - PYSPARK_DRIVER_PYTHON=python3
+    restart: always
+    command: >
+      spark-submit 
+      --master spark://spark-master:7077 
+      --deploy-mode client 
+      --packages org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.1,org.postgresql:postgresql:42.7.2 
+      /opt/spark/app/spark-streaming.py
+    volumes:
+      - ../spark/app:/opt/spark/app
+      - ../config.py:/opt/spark/app/config.py  
+      - ../.env:/opt/spark/app/.env
+      - ../spark/data:/opt/spark/data
     networks:
       - services
 
