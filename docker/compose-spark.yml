@@ -69,6 +69,8 @@ services:
       - services
 
   spark-streaming:
+    env_file:
+      - ../.env
     image: iamirjb/spark4:apache
     container_name: spark-streaming-job
     depends_on:

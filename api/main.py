@@ -3,7 +3,7 @@ from fastapi.responses import FileResponse
 from contextlib import asynccontextmanager
 from api.db.postgres import db as pg_db
 from api.db.clickhouse import ch_db
-from routes import recommendations
+from api.routes import recommendations
 import os
 
 
