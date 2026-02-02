@@ -26,7 +26,7 @@ echo "✅ Elasticsearch is ready!"
 
 echo "⏳ Waiting for ClickHouse ($CH_URL)..."
 until curl -s "$CH_URL/ping" | grep -q "Ok"; do
-  sleep 3
+  sleep 5
 done
 echo "✅ ClickHouse is ready!"
 
