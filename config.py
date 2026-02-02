@@ -39,12 +39,13 @@ CLICKHOUSE_PASSWORD = os.getenv("CLICKHOUSE_PASSWORD")
 # ------------------------
 # Elasticsearch
 # ------------------------
-ELASTIC_HOST = os.getenv("ELASTIC_HOST", "elasticsearch")
-ELASTIC_PORT = int(os.getenv("ES_PORT", 9200))
-ELASTIC_USER = os.getenv("ELASTIC_USER")
+ELASTIC_HOST = os.getenv("ELASTIC_HOST", "es01")
+ELASTIC_PORT = int(os.getenv("ELASTIC_PORT", 9200)) # Internal port for container communication
+ELASTIC_USER = os.getenv("ELASTIC_USER", "elastic")
 ELASTIC_PASSWORD = os.getenv("ELASTIC_PASSWORD")
 
-ELASTIC_URL = f"http://{ELASTIC_HOST}:{ELASTIC_PORT}"
+ELASTIC_PROTOCOL = os.getenv("ELASTIC_PROTOCOL", "https")
+ELASTIC_URL = f"{ELASTIC_PROTOCOL}://{ELASTIC_HOST}:{ELASTIC_PORT}"
 
 
 # ------------------------

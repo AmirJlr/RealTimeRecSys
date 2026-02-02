@@ -71,7 +71,7 @@ services:
     networks:
       - services
     ports:
-      - ${ES_PORT}:9200
+      - ${ELASTIC_HOST_PORT}:9200
     environment:
       - node.name=es01
       - cluster.name=${CLUSTER_NAME}

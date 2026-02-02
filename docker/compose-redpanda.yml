@@ -46,11 +46,16 @@ services:
       - ../.env
     image: confluentinc/cp-kafka-connect:latest
     container_name: kafka_connect
+    user: root
     networks:
       - services
+    ports:
+      - "8083:8083"
     depends_on:
       - redpanda
+      # These are in separate compose files but we assume they are running
       # - es01
+      # - clickhouse-server
     environment:
       CONNECT_BOOTSTRAP_SERVERS: "redpanda:29092"
       CONNECT_REST_ADVERTISED_HOST_NAME: "kafka_connect"
@@ -76,14 +81,19 @@ services:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
     volumes:
-      - ../kafka/connect:/connect
+      - ../kafka_events/connect:/connect
       - certs:/usr/share/elasticsearch/config/certs
     # Note: You need to install ClickHouse and Elastic connectors in this image
     # Or use a pre-built image that contains them.
     # For now, we use the init script to wait and register.
     entrypoint: ["/bin/sh", "-c", "
-      confluent-hub install --no-prompt confluentinc/kafka-connect-elasticsearch:14.0.12 &&
-      confluent-hub install --no-prompt altinity/clickhouse-kafka-connect:1.1.0 &&
+      echo 'Installing Elasticsearch connector...' &&
+      confluent-hub install --no-prompt confluentinc/kafka-connect-elasticsearch:latest &&
+      echo 'Installing ClickHouse connector...' &&
+      curl -L https://github.com/ClickHouse/clickhouse-kafka-connect/releases/download/v1.1.0/clickhouse-kafka-connect-v1.1.0.zip -o /tmp/clickhouse-connector.zip &&
+      confluent-hub install --no-prompt /tmp/clickhouse-connector.zip &&
+      echo 'Creating Truststore for Elasticsearch...' &&
+      keytool -import -alias es-ca -file /usr/share/elasticsearch/config/certs/ca/ca.crt -keystore /tmp/kafka-connect.truststore.jks -storepass changeit -noprompt &&
       chmod +x /connect/init-connectors.sh && 
       (/etc/confluent/docker/run &) && 
       /connect/init-connectors.sh && 
@@ -100,8 +110,11 @@ services:
     environment:
       - KAFKA_BOOTSTRAP_SERVERS=redpanda:29092
       - TZ=Asia/Tehran
+      - MAX_EVENTS=-1
     volumes:
-      - ../kafka:/app
+      - ../kafka_events:/app/kafka_events
+      - ../config.py:/app/config.py
+      - ../.env:/app/.env
     networks:
       - services
     depends_on:

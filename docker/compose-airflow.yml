@@ -148,10 +148,10 @@ services:
     ports:
       - "8181:8000"
     environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_DB: recommendation_db
-      POSTGRES_USER: rec_user
-      POSTGRES_PASSWORD: rec_pass
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       TZ: Asia/Tehran
     depends_on:
       postgres:

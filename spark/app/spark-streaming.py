@@ -4,10 +4,16 @@ from pyspark.sql.functions import *
 from pyspark.sql.window import Window
 import psycopg2
 from elasticsearch import Elasticsearch, helpers
+import urllib3
+
+# Suppress insecure request warnings for self-signed certs
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
 from config import (
     POSTGRES_HOST, POSTGRES_DB, POSTGRES_USER, 
     POSTGRES_PASSWORD, POSTGRES_JDBC_URL,
-    ELASTIC_URL, KAFKA_BOOTSTRAP_SERVERS, SPARK_MASTER,
+    ELASTIC_URL, ELASTIC_USER, ELASTIC_PASSWORD,
+    KAFKA_BOOTSTRAP_SERVERS, SPARK_MASTER,
 )
 
 # --------------------
@@ -119,7 +125,11 @@ popularity_df = (
 # 6. Sinks Configurations
 # --------------------
 ES_INDEX = "realtime_recommendations"
-es_client = Elasticsearch(ELASTIC_URL)
+es_client = Elasticsearch(
+    ELASTIC_URL,
+    basic_auth=(ELASTIC_USER, ELASTIC_PASSWORD),
+    verify_certs=False  # Set to True and provide ca_certs in production
+)
 
 # --------------------
 # 7. Batch Processing Function
@@ -134,7 +144,7 @@ def process_batch(batch_df, batch_id):
     
     try:
         # Prepare Ranked Data (Top 15)
-        rank_window = Window.partitionBy("window.start").orderBy(col("total_score").desc())
+        rank_window = Window.partitionBy("window_start").orderBy(col("total_score").desc())
         
         final_clean_df = batch_df.select(
             col("window.start").alias("window_start"),

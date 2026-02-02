@@ -67,7 +67,7 @@ A complete end-to-end recommendation engine providing both real-time personalize
 3. **Access Services**
    - **FastAPI Dashboard**: [http://localhost:8181](http://localhost:8181)
    - **API Docs**: [http://localhost:8181/docs](http://localhost:8181/docs)
-   - **Airflow**: [http://localhost:8585](http://localhost:8585) (admin/admin)
+   - **Airflow**: [http://localhost:8080](http://localhost:8080) (admin/admin)
    - **Redpanda Console**: [http://localhost:9100](http://localhost:9100)
    - **Spark Master**: [http://localhost:9080](http://localhost:9080)
 

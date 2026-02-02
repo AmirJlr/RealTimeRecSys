@@ -2,16 +2,16 @@ FROM python:3.13-slim
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir kafka-python faker python-dotenv
+RUN pip install --no-cache-dir kafka-python-ng faker python-dotenv
 
 # Copy configuration
 COPY config.py .
 COPY .env .
 # Copy the kafka package
-COPY kafka/ ./kafka/
+COPY kafka_events/ ./kafka_events/
 
 # Set Python Path
 ENV PYTHONPATH=/app
 
 # Run as module to handle relative imports correctly
-CMD ["python", "-m", "kafka.producer"]
+CMD ["python", "-m", "kafka_events.producer"]

@@ -23,6 +23,13 @@ services:
       resources:
         limits:
           memory: 2G
+    networks:
+      - services
+
+networks:
+  services:
+    name: ${APP_NAME:-AmiR}_network
+    external: true
 
 volumes:
   clickhouse-data:

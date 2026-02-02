@@ -147,30 +147,39 @@ def generate_event():
 # --------------------
 if __name__ == "__main__":
     print(f"Kafka producer started on Topic: {TOPIC}")
+    print(f"Connecting to: {KAFKA_BOOTSTRAP_SERVERS}")
+    
     event_count = 0
     max_events = int(os.getenv("MAX_EVENTS", -1))  # -1 means infinite
 
-    try:
-        while max_events == -1 or event_count < max_events:
+    while max_events == -1 or event_count < max_events:
+        try:
             event = generate_event()
-            producer.send(TOPIC, event)
+            # Send and wait for metadata to ensure it's actually sent
+            # Alternatively, use a callback for high throughput
+            producer.send(TOPIC, event).add_errback(
+                lambda e: print(f"Error sending event: {e}")
+            )
             
             event_count += 1
-            print(
-                f"[{datetime.now().strftime('%H:%M:%S')}] "
-                f"Event #{event_count:04d} | "
-                f"User: {event['user_id']:8s} | "
-                f"Item: {event['item_id']:7s} | "
-                f"Action: {event['event_type']:12s} | "
-                f"Category: {event['item_category']:10s} | "
-                f"Country: {event['country']}"
-            )
+            if event_count % 10 == 0 or event_count == 1:
+                print(
+                    f"[{datetime.now().strftime('%H:%M:%S')}] "
+                    f"Event #{event_count:04d} | "
+                    f"User: {event['user_id']:8s} | "
+                    f"Item: {event['item_id']:7s} | "
+                    f"Action: {event['event_type']:12s}"
+                )
 
             time.sleep(random.uniform(0.5, 2))
 
-    except KeyboardInterrupt:
-        print(f"\nTotal events sent: {event_count}")
-        print("Stopping producer...")
-    finally:
-        producer.flush()
-        producer.close()
+        except KeyboardInterrupt:
+            print(f"\nTotal events sent: {event_count}")
+            break
+        except Exception as e:
+            print(f"Unexpected error in simulation loop: {e}")
+            time.sleep(5)  # Wait before retrying on error
+
+    print("Stopping producer...")
+    producer.flush()
+    producer.close()
