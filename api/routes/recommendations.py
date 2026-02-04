@@ -16,26 +16,25 @@ async def get_latest_recommendations(
     Data is continuously updated by Spark Streaming.
     """
     try:
-        async with pg_db.pool.acquire() as conn:
-            query = """
-                WITH latest_window AS (
-                    SELECT MAX(window_end) as max_end FROM recommendations
-                )
-                SELECT r.* FROM recommendations r, latest_window
-                WHERE r.window_end = latest_window.max_end
-                ORDER BY r.total_score DESC
-                LIMIT $1 OFFSET $2;
-            """
-            rows = await conn.fetch(query, limit, offset)
-            if not rows:
-                return {"window_end": None, "count": 0, "data": []}
+        query = """
+            WITH latest_window AS (
+                SELECT MAX(window_end) as max_end FROM recommendations
+            )
+            SELECT r.* FROM recommendations r, latest_window
+            WHERE r.window_end = latest_window.max_end
+            ORDER BY r.total_score DESC
+            LIMIT $1 OFFSET $2;
+        """
+        rows = await pg_db.fetch(query, limit, offset)
+        if not rows:
+            return {"window_end": None, "count": 0, "data": []}
 
-            data = [dict(row) for row in rows]
-            return {
-                "window_end": data[0]["window_end"],
-                "count": len(data),
-                "data": data,
-            }
+        data = [dict(row) for row in rows]
+        return {
+            "window_end": data[0]["window_end"],
+            "count": len(data),
+            "data": data,
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Postgres error: {str(e)}")
 

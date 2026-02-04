@@ -34,13 +34,23 @@ class ClickHouseDatabase:
         Runs the blocking call in a thread pool to avoid blocking the event loop.
         """
         if not self.client:
-            await self.connect()
+            try:
+                await self.connect()
+            except Exception as e:
+                print(f"❌ ClickHouse reconnection failed: {e}")
+                return []
+            
+        if not self.client:
+            return []
             
         loop = asyncio.get_event_loop()
-        # client.query is blocking, so we run it in an executor
-        result = await loop.run_in_executor(None, self.client.query, query)
-        
-        return [dict(zip(result.column_names, row)) for row in result.result_rows]
+        try:
+            # client.query is blocking, so we run it in an executor
+            result = await loop.run_in_executor(None, self.client.query, query)
+            return [dict(zip(result.column_names, row)) for row in result.result_rows]
+        except Exception as e:
+            print(f"❌ ClickHouse query failed: {e}")
+            return []
 
 # Singleton instance
 ch_db = ClickHouseDatabase()

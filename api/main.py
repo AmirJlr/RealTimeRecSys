@@ -10,10 +10,21 @@ import os
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Connect to both databases
-    await pg_db.connect()
-    await ch_db.connect()
+    # Connect to both databases with error handling
+    try:
+        await pg_db.connect()
+        print("✅ Connected to PostgreSQL")
+    except Exception as e:
+        print(f"❌ Failed to connect to PostgreSQL: {e}")
+
+    try:
+        await ch_db.connect()
+        print("✅ Connected to ClickHouse")
+    except Exception as e:
+        print(f"❌ Failed to connect to ClickHouse: {e}")
+        
     yield
+    
     # Disconnect from both
     await pg_db.disconnect()
     await ch_db.disconnect()
