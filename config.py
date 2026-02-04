@@ -44,7 +44,7 @@ ELASTIC_PORT = int(os.getenv("ELASTIC_PORT", 9200)) # Internal port for containe
 ELASTIC_USER = os.getenv("ELASTIC_USER", "elastic")
 ELASTIC_PASSWORD = os.getenv("ELASTIC_PASSWORD")
 
-ELASTIC_PROTOCOL = os.getenv("ELASTIC_PROTOCOL", "https")
+ELASTIC_PROTOCOL = os.getenv("ELASTIC_PROTOCOL", "http")
 ELASTIC_URL = f"{ELASTIC_PROTOCOL}://{ELASTIC_HOST}:{ELASTIC_PORT}"
 
 

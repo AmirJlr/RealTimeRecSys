@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Query, HTTPException
 from api.db.postgres import db as pg_db
 from api.db.clickhouse import ch_db
-from models import RecommendationResponse
+from api.models import RecommendationResponse
 
 router = APIRouter()
 

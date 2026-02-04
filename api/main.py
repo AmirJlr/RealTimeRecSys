@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from api.db.postgres import db as pg_db
 from api.db.clickhouse import ch_db
@@ -20,6 +21,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Realtime Recommendation API", lifespan=lifespan)
 
+# Mount static files
+static_path = os.path.join(os.path.dirname(__file__), "static")
+app.mount("/static", StaticFiles(directory=static_path), name="static")
+
 app.include_router(recommendations.router, tags=["Recommendations"])
 
 
@@ -27,7 +32,12 @@ app.include_router(recommendations.router, tags=["Recommendations"])
 @app.get("/", include_in_schema=False)
 async def root():
     # Points to api/static/index.html
-    return FileResponse(os.path.join(os.path.dirname(__file__), "static", "index.html"))
+    return FileResponse(os.path.join(static_path, "index.html"))
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return FileResponse(os.path.join(static_path, "favicon.svg"))
 
 
 @app.get("/health")

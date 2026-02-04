@@ -67,9 +67,20 @@ A complete end-to-end recommendation engine providing both real-time personalize
 3. **Access Services**
    - **FastAPI Dashboard**: [http://localhost:8181](http://localhost:8181)
    - **API Docs**: [http://localhost:8181/docs](http://localhost:8181/docs)
-   - **Airflow**: [http://localhost:8080](http://localhost:8080) (admin/admin)
+   - **Airflow**: [http://localhost:8080](http://localhost:8080) (airflow/airflow)
    - **Redpanda Console**: [http://localhost:9100](http://localhost:9100)
    - **Spark Master**: [http://localhost:9080](http://localhost:9080)
+
+4. **Configure Airflow Connections**
+   To enable maintenance DAGs like [recommender_maintenance.py](file:///c:/Users/AmiR/OneDrive/Desktop/DataEng/sample-projects/RealTimeRecSys/airflow/dags/recommender_maintenance.py), you must create a Postgres connection in the Airflow UI (`Admin -> Connections`):
+
+   - **Connection Id**: `postgres_rec`
+   - **Connection Type**: `Postgres`
+   - **Host**: `postgres` (from `POSTGRES_HOST`)
+   - **Database**: `recommendation_db` (from `POSTGRES_DB`)
+   - **Login**: (from `POSTGRES_USER`)
+   - **Password**: (from `POSTGRES_PASSWORD`)
+   - **Port**: `5432` (from `POSTGRES_PORT`)
 
 ## 📊 API Endpoints
 - `GET /recommendations`: Real-time personalized top items (Postgres).
