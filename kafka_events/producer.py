@@ -105,6 +105,10 @@ def generate_event():
         item_details["category"] == user_profile["preferred_category"]
     )
 
+    # Format timestamps in a ClickHouse-friendly format (no timezone, millisecond precision)
+    event_time_str = event_time.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+    processing_time_str = now.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+
     return {
         "event_id": str(uuid.uuid4()),
         "session_id": generate_session_id(user_id),
@@ -112,7 +116,7 @@ def generate_event():
         "item_id": item_id,
 
         "event_type": event_type,
-        "event_time": event_time.isoformat(),
+        "event_time": event_time_str,
         "event_source": random.choice(["web_server", "mobile_app"]),
 
         "user_age_group": user_profile["age_group"],
@@ -137,7 +141,7 @@ def generate_event():
 
         "is_late_event": is_late,
         "preferred_category_action": preferred_action,
-        "processing_time": now.isoformat()
+        "processing_time": processing_time_str
     }
 
 

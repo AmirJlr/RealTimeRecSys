@@ -44,7 +44,9 @@ services:
   kafka_connect:
     env_file:
       - ../.env
-    image: confluentinc/cp-kafka-connect:latest
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.connect
     container_name: kafka_connect
     user: root
     networks:
@@ -66,40 +68,59 @@ services:
       CONNECT_STATUS_STORAGE_TOPIC: "connect-status"
       CONNECT_KEY_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
       CONNECT_VALUE_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
+      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
       CONNECT_INTERNAL_KEY_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
       CONNECT_INTERNAL_VALUE_CONVERTER: "org.apache.kafka.connect.json.JsonConverter"
+      CONNECT_INTERNAL_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_INTERNAL_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
       CONNECT_LOG4J_ROOT_LOGLEVEL: "INFO"
       CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: "1"
       CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: "1"
       CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: "1"
       CONNECT_PLUGIN_PATH: "/usr/share/java,/usr/share/confluent-hub-components"
       # Optimize plugin scanning
-      CONNECT_PLUGIN_DISCOVERY: "service_load"
+      CONNECT_PLUGIN_DISCOVERY: "hybrid_warn"
       # Enable EnvVarConfigProvider for ${env:VAR} support
       CONNECT_CONFIG_PROVIDERS: "env"
       CONNECT_CONFIG_PROVIDERS_ENV_CLASS: "org.apache.kafka.common.config.provider.EnvVarConfigProvider"
+      KAFKA_OPTS: "-Djavax.net.ssl.trustStore=/tmp/kafka-connect.truststore.jks -Djavax.net.ssl.trustStorePassword=changeit"
       # Pass required env vars
+      ELASTIC_PROTOCOL: "https"
       ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
       CLICKHOUSE_USER: ${CLICKHOUSE_USER}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
     volumes:
       - ../kafka_events/connect:/connect
       - certs:/usr/share/elasticsearch/config/certs
-    # Note: You need to install ClickHouse and Elastic connectors in this image
-    # Or use a pre-built image that contains them.
-    # For now, we use the init script to wait and register.
+    # Note: Connectors are installed in the Dockerfile
     entrypoint: ["/bin/sh", "-c", "
-      echo 'Installing Elasticsearch connector...' &&
-      confluent-hub install --no-prompt confluentinc/kafka-connect-elasticsearch:latest &&
-      echo 'Installing ClickHouse connector...' &&
-      curl -L https://github.com/ClickHouse/clickhouse-kafka-connect/releases/download/v1.1.0/clickhouse-kafka-connect-v1.1.0.zip -o /tmp/clickhouse-connector.zip &&
-      confluent-hub install --no-prompt /tmp/clickhouse-connector.zip &&
       echo 'Creating Truststore for Elasticsearch...' &&
+      rm -f /tmp/kafka-connect.truststore.jks || true &&
       keytool -import -alias es-ca -file /usr/share/elasticsearch/config/certs/ca/ca.crt -keystore /tmp/kafka-connect.truststore.jks -storepass changeit -noprompt &&
-      chmod +x /connect/init-connectors.sh && 
-      (/etc/confluent/docker/run &) && 
-      /connect/init-connectors.sh && 
-      wait"]
+      exec /etc/confluent/docker/run"]
+
+  init-connect:
+    env_file:
+      - ../.env
+    image: curlimages/curl:latest
+    container_name: init-connect
+    depends_on:
+      - kafka_connect
+    networks:
+      - services
+    environment:
+      CONNECT_HOST: "kafka_connect"
+      CONNECT_PORT: "8083"
+      ELASTIC_PROTOCOL: "https"
+      ELASTIC_HOST: "es01"
+      ELASTIC_PORT: "9200"
+      CLICKHOUSE_HOST: "clickhouse-server"
+      CLICKHOUSE_HTTP_PORT: "8123"
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-analytics_db}
+    volumes:
+      - ../kafka_events/connect:/connect
+    command: ["/bin/sh", "/connect/init-connectors.sh"]
 
   data-simulator:
     env_file:

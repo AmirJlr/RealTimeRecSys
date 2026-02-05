@@ -130,7 +130,7 @@ with DAG(
                 avg_price,
                 revenue,
                 processed_at
-            FROM analytics_db.daily_item_stats
+            FROM {CLICKHOUSE_DB}.daily_item_stats
             WHERE processed_at > toDateTime('{last_sync}')
             ORDER BY processed_at
             """
@@ -200,7 +200,7 @@ with DAG(
                 avg_price,
                 revenue,
                 processed_at
-            FROM analytics_db.weekly_item_stats
+            FROM {CLICKHOUSE_DB}.weekly_item_stats
             WHERE processed_at > toDateTime('{last_sync}')
             ORDER BY processed_at
             """
@@ -270,7 +270,7 @@ with DAG(
                 avg_price,
                 revenue,
                 processed_at
-            FROM analytics_db.monthly_item_stats
+            FROM {CLICKHOUSE_DB}.monthly_item_stats
             WHERE processed_at > toDateTime('{last_sync}')
             ORDER BY processed_at
             """

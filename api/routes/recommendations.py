@@ -2,6 +2,7 @@ from fastapi import APIRouter, Query, HTTPException
 from api.db.postgres import db as pg_db
 from api.db.clickhouse import ch_db
 from api.models import RecommendationResponse
+from config import CLICKHOUSE_DB
 
 router = APIRouter()
 
@@ -49,8 +50,8 @@ async def get_top_items(period: str = Query("daily", enum=["daily", "weekly"])):
     date_col = "day" if period == "daily" else "week"
     
     query = f"""
-        SELECT * FROM analytics_db.{table}
-        WHERE {date_col} = (SELECT MAX({date_col}) FROM analytics_db.{table})
+        SELECT * FROM {CLICKHOUSE_DB}.{table}
+        WHERE {date_col} = (SELECT MAX({date_col}) FROM {CLICKHOUSE_DB}.{table})
         ORDER BY rank ASC
         LIMIT 10
     """
@@ -70,8 +71,8 @@ async def get_top_categories(period: str = Query("daily", enum=["daily", "weekly
     date_col = "day" if period == "daily" else "week"
     
     query = f"""
-        SELECT * FROM analytics_db.{table}
-        WHERE {date_col} = (SELECT MAX({date_col}) FROM analytics_db.{table})
+        SELECT * FROM {CLICKHOUSE_DB}.{table}
+        WHERE {date_col} = (SELECT MAX({date_col}) FROM {CLICKHOUSE_DB}.{table})
         ORDER BY rank ASC
         LIMIT 10
     """

@@ -4,6 +4,8 @@ from datetime import datetime, timedelta
 from clickhouse_driver import Client
 from config import CLICKHOUSE_HOST, CLICKHOUSE_PORT, CLICKHOUSE_DB, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD
 
+CH_DB = CLICKHOUSE_DB
+
 # -----------------------------
 # ClickHouse connection config
 # -----------------------------
@@ -26,7 +28,7 @@ with DAG(
     start_date=datetime(2026, 1, 1),
     schedule="@daily",
     catchup=False,
-    tags=["clickhouse", "batch", "fact", "analytics_db"],
+    tags=["clickhouse", "batch", "fact"],
     default_args={
         "retries": 2,
         "retry_delay": timedelta(minutes=5),
@@ -51,8 +53,8 @@ with DAG(
 
         # Daily
         client.execute(
-            """
-        CREATE TABLE IF NOT EXISTS analytics_db.daily_item_stats
+            f"""
+        CREATE TABLE IF NOT EXISTS {CH_DB}.daily_item_stats
         (
             day Date,
             item_id String,
@@ -80,8 +82,8 @@ with DAG(
 
         # Weekly
         client.execute(
-            """
-        CREATE TABLE IF NOT EXISTS analytics_db.weekly_item_stats
+            f"""
+        CREATE TABLE IF NOT EXISTS {CH_DB}.weekly_item_stats
         (
             week Date,
             item_id String,
@@ -109,8 +111,8 @@ with DAG(
 
         # Monthly
         client.execute(
-            """
-        CREATE TABLE IF NOT EXISTS analytics_db.monthly_item_stats
+            f"""
+        CREATE TABLE IF NOT EXISTS {CH_DB}.monthly_item_stats
         (
             month Date,
             item_id String,
@@ -147,16 +149,16 @@ with DAG(
 
         # Idempotent: delete data for the day before inserting
         client.execute(
-            """
-        ALTER TABLE analytics_db.daily_item_stats
+            f"""
+        ALTER TABLE {CH_DB}.daily_item_stats
         DELETE WHERE day = yesterday()
         """
         )
 
         # Re-insert fresh data
         client.execute(
-            """
-        INSERT INTO analytics_db.daily_item_stats
+            f"""
+        INSERT INTO {CH_DB}.daily_item_stats
         SELECT
             toDate(event_time) AS day,
             item_id,
@@ -175,7 +177,7 @@ with DAG(
             sumIf(final_price, event_type = 'purchase') AS revenue,
 
             now() AS processed_at
-        FROM analytics_db.raw_events
+        FROM {CH_DB}.raw_events
         WHERE event_time >= yesterday()
           AND event_time < today()
         GROUP BY
@@ -194,15 +196,15 @@ with DAG(
 
         # هفته جاری (از دوشنبه یا یکشنبه بسته به تنظیم ClickHouse)
         client.execute(
-            """
-        ALTER TABLE analytics_db.weekly_item_stats
+            f"""
+        ALTER TABLE {CH_DB}.weekly_item_stats
         DELETE WHERE week = toStartOfWeek(yesterday())
         """
         )
 
         client.execute(
-            """
-        INSERT INTO analytics_db.weekly_item_stats
+            f"""
+        INSERT INTO {CH_DB}.weekly_item_stats
         SELECT
             toStartOfWeek(event_time) AS week,
             item_id,
@@ -221,7 +223,7 @@ with DAG(
             sumIf(final_price, event_type = 'purchase') AS revenue,
 
             now() AS processed_at
-        FROM analytics_db.raw_events
+        FROM {CH_DB}.raw_events
         WHERE event_time >= toStartOfWeek(yesterday())
         GROUP BY
             week, item_id, item_category, item_brand
@@ -238,15 +240,15 @@ with DAG(
         client = get_client()
 
         client.execute(
-            """
-        ALTER TABLE analytics_db.monthly_item_stats
+            f"""
+        ALTER TABLE {CH_DB}.monthly_item_stats
         DELETE WHERE month = toStartOfMonth(today())
         """
         )
 
         client.execute(
-            """
-        INSERT INTO analytics_db.monthly_item_stats
+            f"""
+        INSERT INTO {CH_DB}.monthly_item_stats
         SELECT
             toStartOfMonth(event_time) AS month,
             item_id,
@@ -265,7 +267,7 @@ with DAG(
             sumIf(final_price, event_type = 'purchase') AS revenue,
 
             now() AS processed_at
-        FROM analytics_db.raw_events
+        FROM {CH_DB}.raw_events
         WHERE event_time >= toStartOfMonth(today())
         GROUP BY
             month, item_id, item_category, item_brand
@@ -282,8 +284,8 @@ with DAG(
         client = get_client()
 
         client.execute(
-            """
-        ALTER TABLE analytics_db.raw_events
+            f"""
+        ALTER TABLE {CH_DB}.raw_events
         DELETE WHERE event_time < today() - INTERVAL 30 DAY
         """
         )

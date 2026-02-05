@@ -1,7 +1,6 @@
 from airflow.decorators import dag, task
 from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.exceptions import AirflowFailException
-from airflow.utils import timezone  
 from datetime import timedelta
 import pendulum
 
@@ -15,14 +14,15 @@ import pendulum
     tags=["recommender", "ops", "streaming"],
 )
 def recommender_maintenance():
+    """
+    Monitors real-time recommendation freshness and removes old rows to keep queries fast.
+    """
 
     @task
     def validate_stream_health():
-        """Check if Spark has written data in the last 20 minutes"""
-        # Connection to the 'recommendation_db' database
-        # Ensure 'postgres_rec' is created in Airflow UI
+        """Fails if Spark hasn't written data within the last 20 minutes."""
         hook = PostgresHook(postgres_conn_id="postgres_rec")
-        
+
         result = hook.get_first("SELECT MAX(processed_at) FROM recommendations")
         last_processed_at = result[0] if result and result[0] else None
 
@@ -31,15 +31,13 @@ def recommender_maintenance():
             return
 
         local_tz = pendulum.timezone("Asia/Tehran")
-        now = pendulum.now(local_tz)
+        now = pendulum.now(tz=local_tz)
 
-        # Ensure last_processed_at is aware and in the correct timezone
         if last_processed_at.tzinfo is None:
             last_processed_at = pendulum.instance(last_processed_at, tz=local_tz)
         else:
             last_processed_at = pendulum.instance(last_processed_at).in_timezone(local_tz)
 
-        # Allow up to 20 minutes lag
         if last_processed_at < now - timedelta(minutes=20):
             raise AirflowFailException(
                 f"🚨 Streaming delay detected! Last update was at {last_processed_at}. "
@@ -49,7 +47,7 @@ def recommender_maintenance():
 
     @task
     def cleanup_old_realtime_data():
-        """Cleanup old real-time records to maintain query performance"""
+        """Deletes old real-time records to keep table small and queries fast."""
         hook = PostgresHook(postgres_conn_id="postgres_rec")
         hook.run("""
             DELETE FROM recommendations 

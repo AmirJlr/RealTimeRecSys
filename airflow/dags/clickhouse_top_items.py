@@ -4,6 +4,8 @@ from datetime import datetime, timedelta
 from clickhouse_driver import Client
 from config import CLICKHOUSE_HOST, CLICKHOUSE_PORT, CLICKHOUSE_DB, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD
 
+CH_DB = CLICKHOUSE_DB
+
 
 # -----------------------------
 # ClickHouse connection config
@@ -43,8 +45,8 @@ with DAG(
 
         # ---------- Daily Top Items ----------
         client.execute(
-            """
-        CREATE TABLE IF NOT EXISTS analytics_db.daily_top_items
+            f"""
+        CREATE TABLE IF NOT EXISTS {CH_DB}.daily_top_items
         (
             day Date,
             rank UInt8,
@@ -65,8 +67,8 @@ with DAG(
 
         # ---------- Weekly Top Items ----------
         client.execute(
-            """
-        CREATE TABLE IF NOT EXISTS analytics_db.weekly_top_items
+            f"""
+        CREATE TABLE IF NOT EXISTS {CH_DB}.weekly_top_items
         (
             week Date,
             rank UInt8,
@@ -87,8 +89,8 @@ with DAG(
 
         # ---------- Daily Top Categories ----------
         client.execute(
-            """
-        CREATE TABLE IF NOT EXISTS analytics_db.daily_top_categories
+            f"""
+        CREATE TABLE IF NOT EXISTS {CH_DB}.daily_top_categories
         (
             day Date,
             rank UInt8,
@@ -107,8 +109,8 @@ with DAG(
 
         # ---------- Weekly Top Categories ----------
         client.execute(
-            """
-        CREATE TABLE IF NOT EXISTS analytics_db.weekly_top_categories
+            f"""
+        CREATE TABLE IF NOT EXISTS {CH_DB}.weekly_top_categories
         (
             week Date,
             rank UInt8,
@@ -135,14 +137,14 @@ with DAG(
         client = get_client()
 
         client.execute(
-            """
-        ALTER TABLE analytics_db.daily_top_items
+            f"""
+        ALTER TABLE {CH_DB}.daily_top_items
         DELETE WHERE day = yesterday()
         """
         )
 
-        query = """
-        INSERT INTO analytics_db.daily_top_items
+        query = f"""
+        INSERT INTO {CH_DB}.daily_top_items
         SELECT
             day,
             row_number() OVER (PARTITION BY day ORDER BY total_score DESC) AS rank,
@@ -165,7 +167,7 @@ with DAG(
                 total_events,
                 unique_users,
                 avg_rating
-            FROM analytics_db.daily_item_stats
+            FROM {CH_DB}.daily_item_stats
             WHERE day = yesterday()
             ORDER BY total_score DESC
             LIMIT 10
@@ -183,14 +185,14 @@ with DAG(
         client = get_client()
 
         client.execute(
-            """
-        ALTER TABLE analytics_db.weekly_top_items
+            f"""
+        ALTER TABLE {CH_DB}.weekly_top_items
         DELETE WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
         """
         )
 
-        query = """
-        INSERT INTO analytics_db.weekly_top_items
+        query = f"""
+        INSERT INTO {CH_DB}.weekly_top_items
         SELECT
             week,
             row_number() OVER (PARTITION BY week ORDER BY total_score DESC) AS rank,
@@ -213,7 +215,7 @@ with DAG(
                 total_events,
                 unique_users,
                 avg_rating
-            FROM analytics_db.weekly_item_stats
+            FROM {CH_DB}.weekly_item_stats
             WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
             ORDER BY total_score DESC
             LIMIT 10
@@ -231,14 +233,14 @@ with DAG(
         client = get_client()
 
         client.execute(
-            """
-        ALTER TABLE analytics_db.daily_top_categories
+            f"""
+        ALTER TABLE {CH_DB}.daily_top_categories
         DELETE WHERE day = yesterday()
         """
         )
 
-        query = """
-        INSERT INTO analytics_db.daily_top_categories
+        query = f"""
+        INSERT INTO {CH_DB}.daily_top_categories
         SELECT
             day,
             row_number() OVER (PARTITION BY day ORDER BY total_score DESC) AS rank,
@@ -256,7 +258,7 @@ with DAG(
                 SUM(total_events) AS total_events,
                 MAX(unique_users) AS unique_users,
                 AVG(avg_rating) AS avg_rating
-            FROM analytics_db.daily_item_stats
+            FROM {CH_DB}.daily_item_stats
             WHERE day = yesterday()
             GROUP BY day, item_category
             ORDER BY total_score DESC
@@ -275,14 +277,14 @@ with DAG(
         client = get_client()
 
         client.execute(
-            """
-        ALTER TABLE analytics_db.weekly_top_categories
+            f"""
+        ALTER TABLE {CH_DB}.weekly_top_categories
         DELETE WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
         """
         )
 
-        query = """
-        INSERT INTO analytics_db.weekly_top_categories
+        query = f"""
+        INSERT INTO {CH_DB}.weekly_top_categories
         SELECT
             week,
             row_number() OVER (PARTITION BY week ORDER BY total_score DESC) AS rank,
@@ -300,7 +302,7 @@ with DAG(
                 SUM(total_events) AS total_events,
                 MAX(unique_users) AS unique_users,
                 AVG(avg_rating) AS avg_rating
-            FROM analytics_db.weekly_item_stats
+            FROM {CH_DB}.weekly_item_stats
             WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
             GROUP BY week, item_category
             ORDER BY total_score DESC

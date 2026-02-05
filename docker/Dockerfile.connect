@@ -1,0 +1,20 @@
+FROM confluentinc/cp-kafka-connect:latest
+
+# Switch to root to install packages
+USER root
+
+# Install Elasticsearch Connector
+RUN confluent-hub install --no-prompt confluentinc/kafka-connect-elasticsearch:latest
+
+# Install ClickHouse Connector
+# Using the specific version v1.3.5 as in the original setup
+RUN curl -L https://github.com/ClickHouse/clickhouse-kafka-connect/releases/download/v1.3.5/clickhouse-kafka-connect-v1.3.5.zip -o /tmp/clickhouse-connector.zip \
+    && confluent-hub install --no-prompt /tmp/clickhouse-connector.zip \
+    && rm /tmp/clickhouse-connector.zip
+
+# Create directory for scripts and ensure permissions
+RUN mkdir -p /connect
+COPY kafka_events/connect/init-connectors.sh /connect/init-connectors.sh
+RUN chmod +x /connect/init-connectors.sh
+
+USER root
