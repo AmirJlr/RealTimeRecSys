@@ -66,8 +66,19 @@
                 <h1 class="text-3xl font-bold tracking-tight">Recommendation Engine</h1>
                 <p class="text-muted-foreground">Real-time Spark Streaming + ClickHouse Batch Insights</p>
             </div>
+            <div class="flex items-center gap-2">
+                <a href="/realtime" class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors border border-border bg-secondary text-foreground hover:bg-accent h-9 px-4">
+                    Realtime
+                </a>
+                <a href="/analytics" class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors border border-border bg-secondary text-foreground hover:bg-accent h-9 px-4">
+                    Analytics
+                </a>
+                <a href="/docs" class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors border border-border bg-secondary text-foreground hover:bg-accent h-9 px-4">
+                    API Docs
+                </a>
+            </div>
             <div id="status" class="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-secondary/50">
-                <div class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                <div id="status-dot" class="h-2 w-2 rounded-full bg-amber-500 animate-pulse"></div>
                 <span id="status-text" class="text-xs font-medium uppercase tracking-wider text-muted-foreground italic">Connecting...</span>
             </div>
         </div>
@@ -116,6 +127,7 @@
                             <option value="weekly">Weekly</option>
                         </select>
                     </div>
+                    <div id="top-categories-meta" class="text-[10px] text-muted-foreground font-medium uppercase tracking-widest px-1"></div>
                     <div id="top-categories-list" class="space-y-2">
                         <!-- Categories -->
                     </div>
@@ -132,6 +144,7 @@
                             <option value="weekly">Weekly</option>
                         </select>
                     </div>
+                    <div id="top-items-meta" class="text-[10px] text-muted-foreground font-medium uppercase tracking-widest px-1"></div>
                     <div id="top-items-list" class="space-y-2">
                         <!-- Batch Items -->
                     </div>
@@ -141,20 +154,32 @@
     </div>
 
     <script>
+        function setStatus(state, text) {
+            const dot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+
+            statusText.innerText = text;
+            dot.classList.remove('bg-emerald-500', 'bg-amber-500', 'bg-red-500');
+            dot.classList.add(state === 'ok' ? 'bg-emerald-500' : state === 'error' ? 'bg-red-500' : 'bg-amber-500');
+        }
+
         async function fetchLive() {
             try {
-                const res = await fetch('/recommendations?limit=10');
+                const res = await fetch('/api/recommendations?limit=10');
+                if (!res.ok) {
+                    setStatus('error', `Live error (${res.status})`);
+                    return;
+                }
                 const result = await res.json();
                 const tableBody = document.getElementById('live-table-body');
-                const statusText = document.getElementById('status-text');
 
                 if (!result.data || result.data.length === 0) {
-                    statusText.innerText = "No stream data";
+                    setStatus('warn', "No stream data");
                     return;
                 }
 
-                const time = new Date(result.window_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                statusText.innerText = `Live at ${time}`;
+                const time = new Date(result.window_end).toLocaleTimeString([], { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                setStatus('ok', `Live at ${time}`);
 
                 tableBody.innerHTML = result.data.map((item, i) => `
                     <tr class="hover:bg-muted/30 transition-colors">
@@ -177,7 +202,10 @@
                         </td>
                     </tr>
                 `).join('');
-            } catch (e) { console.error(e); }
+            } catch (e) {
+                console.error(e);
+                setStatus('error', 'Live error');
+            }
         }
 
         async function fetchAnalytics() {
@@ -186,9 +214,15 @@
 
             try {
                 // Fetch Categories
-                const catRes = await fetch(`/analytics/top-categories?period=${catPeriod}`);
+                const catRes = await fetch(`/api/analytics/top-categories?period=${catPeriod}`);
+                if (!catRes.ok) {
+                    throw new Error(`Categories error: ${catRes.status}`);
+                }
                 const catData = await catRes.json();
-                document.getElementById('top-categories-list').innerHTML = catData.data.map(c => `
+                const catList = Array.isArray(catData.data) ? catData.data : [];
+                const catMeta = document.getElementById('top-categories-meta');
+                catMeta.innerText = catList.length ? `Latest ${catPeriod}: ${catList[0].day || catList[0].week || ''}` : `No ${catPeriod} data yet`;
+                document.getElementById('top-categories-list').innerHTML = catList.length ? catList.map(c => `
                     <div class="flex items-center justify-between p-3 rounded-lg border border-border bg-card/50 hover:bg-accent/50 transition-all">
                         <div class="flex items-center gap-3">
                             <span class="text-xs font-bold text-muted-foreground w-4">#${c.rank}</span>
@@ -199,12 +233,18 @@
                             <span class="text-[9px] text-muted-foreground uppercase font-medium">Score</span>
                         </div>
                     </div>
-                `).join('');
+                `).join('') : `<div class="p-3 rounded-lg border border-border bg-card/50 text-sm text-muted-foreground">No data available</div>`;
 
                 // Fetch Items
-                const itemRes = await fetch(`/analytics/top-items?period=${itemPeriod}`);
+                const itemRes = await fetch(`/api/analytics/top-items?period=${itemPeriod}`);
+                if (!itemRes.ok) {
+                    throw new Error(`Items error: ${itemRes.status}`);
+                }
                 const itemData = await itemRes.json();
-                document.getElementById('top-items-list').innerHTML = itemData.data.map(it => `
+                const itemList = Array.isArray(itemData.data) ? itemData.data : [];
+                const itemMeta = document.getElementById('top-items-meta');
+                itemMeta.innerText = itemList.length ? `Latest ${itemPeriod}: ${itemList[0].day || itemList[0].week || ''}` : `No ${itemPeriod} data yet`;
+                document.getElementById('top-items-list').innerHTML = itemList.length ? itemList.map(it => `
                     <div class="flex items-center justify-between p-3 rounded-lg border border-border bg-card/50 hover:bg-accent/50 transition-all">
                         <div class="flex items-center gap-3">
                             <span class="text-xs font-bold text-muted-foreground w-4">#${it.rank}</span>
@@ -221,9 +261,13 @@
                             <span class="text-[9px] text-muted-foreground uppercase font-medium">${it.total_events} Events</span>
                         </div>
                     </div>
-                `).join('');
+                `).join('') : `<div class="p-3 rounded-lg border border-border bg-card/50 text-sm text-muted-foreground">No data available</div>`;
 
-            } catch (e) { console.error(e); }
+            } catch (e) {
+                console.error(e);
+                document.getElementById('top-categories-meta').innerText = 'Analytics error';
+                document.getElementById('top-items-meta').innerText = 'Analytics error';
+            }
         }
 
         // Init

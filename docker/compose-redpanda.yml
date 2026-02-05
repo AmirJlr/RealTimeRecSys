@@ -12,6 +12,8 @@ services:
     ports:
       - "9092:9092"
       - "29092:29092"
+    environment:
+      TZ: Asia/Tehran
     healthcheck:
       test: ["CMD", "curl", "-f", "localhost:9644/v1/status/ready"]
       start_period: 5s
@@ -90,6 +92,7 @@ services:
       ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
       CLICKHOUSE_USER: ${CLICKHOUSE_USER}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      TZ: Asia/Tehran
     volumes:
       - ../kafka_events/connect:/connect
       - certs:/usr/share/elasticsearch/config/certs
@@ -118,6 +121,7 @@ services:
       CLICKHOUSE_HOST: "clickhouse-server"
       CLICKHOUSE_HTTP_PORT: "8123"
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-analytics_db}
+      TZ: Asia/Tehran
     volumes:
       - ../kafka_events/connect:/connect
     command: ["/bin/sh", "/connect/init-connectors.sh"]

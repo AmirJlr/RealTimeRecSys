@@ -4,7 +4,7 @@ from api.db.clickhouse import ch_db
 from api.models import RecommendationResponse
 from config import CLICKHOUSE_DB
 
-router = APIRouter()
+router = APIRouter(prefix="/api")
 
 
 @router.get("/recommendations", response_model=RecommendationResponse)

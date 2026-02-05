@@ -45,6 +45,14 @@ async def root():
     # Points to api/static/index.html
     return FileResponse(os.path.join(static_path, "index.html"))
 
+@app.get("/realtime", include_in_schema=False)
+async def realtime_page():
+    return FileResponse(os.path.join(static_path, "realtime.html"))
+
+@app.get("/analytics", include_in_schema=False)
+async def analytics_page():
+    return FileResponse(os.path.join(static_path, "analytics.html"))
+
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():

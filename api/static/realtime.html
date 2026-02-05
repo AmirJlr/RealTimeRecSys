@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RecSys | Realtime</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        border: "hsl(240 3.7% 15.9%)",
+                        input: "hsl(240 3.7% 15.9%)",
+                        ring: "hsl(240 4.9% 83.9%)",
+                        background: "hsl(240 10% 3.9%)",
+                        foreground: "hsl(0 0% 98%)",
+                        primary: { DEFAULT: "hsl(0 0% 98%)", foreground: "hsl(240 5.9% 10%)" },
+                        secondary: { DEFAULT: "hsl(240 3.7% 15.9%)", foreground: "hsl(0 0% 98%)" },
+                        muted: { DEFAULT: "hsl(240 3.7% 15.9%)", foreground: "hsl(240 5% 64.9%)" },
+                        accent: { DEFAULT: "hsl(240 3.7% 15.9%)", foreground: "hsl(0 0% 98%)" },
+                        card: { DEFAULT: "hsl(240 10% 3.9%)", foreground: "hsl(0 0% 98%)" },
+                    },
+                    borderRadius: { lg: "0.5rem", md: "calc(0.5rem - 2px)", sm: "calc(0.5rem - 4px)" }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-background text-foreground min-h-screen antialiased">
+    <div class="max-w-7xl mx-auto p-4 md:p-8 space-y-8">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h1 class="text-3xl font-bold tracking-tight">Realtime Recommendations</h1>
+                <p class="text-muted-foreground">Spark Structured Streaming → PostgreSQL</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="/" class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors border border-border bg-secondary text-foreground hover:bg-accent h-9 px-4">
+                    Home
+                </a>
+                <a href="/analytics" class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors border border-border bg-secondary text-foreground hover:bg-accent h-9 px-4">
+                    Analytics
+                </a>
+                <a href="/docs" class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors border border-border bg-secondary text-foreground hover:bg-accent h-9 px-4">
+                    API Docs
+                </a>
+            </div>
+            <div id="status" class="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-secondary/50">
+                <div id="status-dot" class="h-2 w-2 rounded-full bg-amber-500 animate-pulse"></div>
+                <span id="status-text" class="text-xs font-medium uppercase tracking-wider text-muted-foreground italic">Connecting...</span>
+            </div>
+        </div>
+
+        <div class="space-y-4">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-xl font-semibold flex items-center gap-2">
+                    <i class="fas fa-bolt text-yellow-500"></i> Hot Path: Real-time Recs
+                </h2>
+                <div class="text-[10px] text-muted-foreground font-medium uppercase tracking-widest bg-secondary px-2 py-1 rounded">Updated every 10s</div>
+            </div>
+
+            <div class="rounded-lg border border-border bg-card shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-muted/50 border-b border-border">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-medium text-muted-foreground w-16">Rank</th>
+                                <th class="px-4 py-3 text-left font-medium text-muted-foreground">Product</th>
+                                <th class="px-4 py-3 text-left font-medium text-muted-foreground">Category</th>
+                                <th class="px-4 py-3 text-right font-medium text-muted-foreground">Score</th>
+                                <th class="px-4 py-3 text-right font-medium text-muted-foreground">Rating</th>
+                            </tr>
+                        </thead>
+                        <tbody id="live-table-body" class="divide-y divide-border">
+                            <tr class="animate-pulse"><td colspan="5" class="p-8 text-center text-muted-foreground">Loading stream...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function setStatus(state, text) {
+            const dot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+
+            statusText.innerText = text;
+            dot.classList.remove('bg-emerald-500', 'bg-amber-500', 'bg-red-500');
+            dot.classList.add(state === 'ok' ? 'bg-emerald-500' : state === 'error' ? 'bg-red-500' : 'bg-amber-500');
+        }
+
+        async function fetchLive() {
+            try {
+                const res = await fetch('/api/recommendations?limit=15');
+                if (!res.ok) {
+                    setStatus('error', `Live error (${res.status})`);
+                    return;
+                }
+                const result = await res.json();
+                const tableBody = document.getElementById('live-table-body');
+
+                if (!result.data || result.data.length === 0) {
+                    setStatus('warn', "No stream data");
+                    tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-muted-foreground">No data available</td></tr>`;
+                    return;
+                }
+
+                const time = new Date(result.window_end).toLocaleTimeString([], { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                setStatus('ok', `Live at ${time}`);
+
+                tableBody.innerHTML = result.data.map((item, i) => `
+                    <tr class="hover:bg-muted/30 transition-colors">
+                        <td class="px-4 py-4 font-bold text-muted-foreground">#${i + 1}</td>
+                        <td class="px-4 py-4">
+                            <div class="font-semibold">${item.item_id}</div>
+                            <div class="text-[10px] text-muted-foreground uppercase tracking-wider">${item.item_brand || 'No Brand'}</div>
+                        </td>
+                        <td class="px-4 py-4">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-500 uppercase border border-blue-500/20">
+                                ${item.item_category || 'Unknown'}
+                            </span>
+                        </td>
+                        <td class="px-4 py-4 text-right font-mono text-emerald-500 font-bold">${Number(item.total_score).toFixed(1)}</td>
+                        <td class="px-4 py-4 text-right">
+                            <div class="flex items-center justify-end gap-1">
+                                <span class="font-bold text-yellow-500">${Number(item.avg_rating).toFixed(1)}</span>
+                                <i class="fas fa-star text-[10px] text-yellow-500"></i>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                console.error(e);
+                setStatus('error', 'Live error');
+            }
+        }
+
+        fetchLive();
+        setInterval(fetchLive, 10000);
+    </script>
+</body>
+</html>

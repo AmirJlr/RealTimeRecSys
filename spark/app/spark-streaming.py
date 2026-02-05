@@ -5,6 +5,7 @@ from pyspark.sql.window import Window
 import psycopg2
 from elasticsearch import Elasticsearch, helpers
 import urllib3
+import json
 
 # Suppress insecure request warnings for self-signed certs
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -199,9 +200,13 @@ def process_batch(batch_df, batch_id):
 
         # B) ELASTICSEARCH SINK
         records = final_clean_df.toJSON().collect()
-        actions = [{"_index": ES_INDEX, "_source": r} for r in records]
+        actions = []
+        for r in records:
+            doc = json.loads(r)
+            doc_id = f"{doc.get('window_start', '')}_{doc.get('item_id', '')}".replace(":", "_").replace(" ", "_")
+            actions.append({"_index": ES_INDEX, "_id": doc_id, "_source": doc})
         if actions:
-            helpers.bulk(es_client, actions)
+            helpers.bulk(es_client, actions, raise_on_error=False)
 
         print(f"✅ Batch {batch_id} processed successfully.")
 

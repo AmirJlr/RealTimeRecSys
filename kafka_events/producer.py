@@ -2,8 +2,9 @@ import json
 import random
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from collections import defaultdict
+from zoneinfo import ZoneInfo
 
 from kafka import KafkaProducer
 from faker import Faker
@@ -67,14 +68,15 @@ user_activity_level = defaultdict(
 # Event generator
 # --------------------
 def generate_event():
+    """Generate one synthetic user_interactions event using Asia/Tehran local time."""
     user_id = random.choice(USERS)
     item_id = random.choice(ITEMS)
 
     user_profile = get_user_profile(user_id)
     item_details = get_item_details(item_id)
 
-    # Use UTC for generation, Spark will convert to Asia/Tehran
-    now = datetime.now(timezone.utc)
+    tehran_tz = ZoneInfo("Asia/Tehran")
+    now = datetime.now(tehran_tz)
 
     # Late event simulation (10%)
     is_late = random.random() < 0.1
@@ -168,7 +170,7 @@ if __name__ == "__main__":
             event_count += 1
             if event_count % 10 == 0 or event_count == 1:
                 print(
-                    f"[{datetime.now().strftime('%H:%M:%S')}] "
+                    f"[{datetime.now(ZoneInfo('Asia/Tehran')).strftime('%H:%M:%S')}] "
                     f"Event #{event_count:04d} | "
                     f"User: {event['user_id']:8s} | "
                     f"Item: {event['item_id']:7s} | "

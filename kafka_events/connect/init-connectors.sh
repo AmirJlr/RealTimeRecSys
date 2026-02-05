@@ -94,11 +94,11 @@ CREATE TABLE IF NOT EXISTS ${CLICKHOUSE_DB}.raw_events
   user_id String,
   item_id String,
   event_type String,
-  event_time DateTime64(3),
+  event_time DateTime64(3, 'Asia/Tehran'),
   event_source String,
   user_age_group String,
   user_gender String,
-  user_member_since DateTime64(3),
+  user_member_since DateTime64(3, 'Asia/Tehran'),
   item_category String,
   item_subcategory String,
   item_brand Nullable(String),
@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS ${CLICKHOUSE_DB}.raw_events
   browser Nullable(String),
   is_late_event UInt8,
   preferred_category_action UInt8,
-  processing_time DateTime64(3)
+  processing_time DateTime64(3, 'Asia/Tehran')
 )
 ENGINE = MergeTree
 PARTITION BY toDate(event_time)

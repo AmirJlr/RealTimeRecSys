@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RecSys | Analytics</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        border: "hsl(240 3.7% 15.9%)",
+                        input: "hsl(240 3.7% 15.9%)",
+                        ring: "hsl(240 4.9% 83.9%)",
+                        background: "hsl(240 10% 3.9%)",
+                        foreground: "hsl(0 0% 98%)",
+                        primary: { DEFAULT: "hsl(0 0% 98%)", foreground: "hsl(240 5.9% 10%)" },
+                        secondary: { DEFAULT: "hsl(240 3.7% 15.9%)", foreground: "hsl(0 0% 98%)" },
+                        muted: { DEFAULT: "hsl(240 3.7% 15.9%)", foreground: "hsl(240 5% 64.9%)" },
+                        accent: { DEFAULT: "hsl(240 3.7% 15.9%)", foreground: "hsl(0 0% 98%)" },
+                        card: { DEFAULT: "hsl(240 10% 3.9%)", foreground: "hsl(0 0% 98%)" },
+                    },
+                    borderRadius: { lg: "0.5rem", md: "calc(0.5rem - 2px)", sm: "calc(0.5rem - 4px)" }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-background text-foreground min-h-screen antialiased">
+    <div class="max-w-7xl mx-auto p-4 md:p-8 space-y-8">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h1 class="text-3xl font-bold tracking-tight">Batch Analytics</h1>
+                <p class="text-muted-foreground">Airflow Aggregations → ClickHouse</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="/" class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors border border-border bg-secondary text-foreground hover:bg-accent h-9 px-4">
+                    Home
+                </a>
+                <a href="/realtime" class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors border border-border bg-secondary text-foreground hover:bg-accent h-9 px-4">
+                    Realtime
+                </a>
+                <a href="/docs" class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors border border-border bg-secondary text-foreground hover:bg-accent h-9 px-4">
+                    API Docs
+                </a>
+            </div>
+        </div>
+
+        <div id="refresh-meta" class="text-[10px] text-muted-foreground font-medium uppercase tracking-widest px-1">Refreshing…</div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="space-y-4">
+                <div class="flex items-center justify-between px-1">
+                    <h2 class="text-xl font-semibold flex items-center gap-2">
+                        <i class="fas fa-chart-line text-blue-500"></i> Top Categories
+                    </h2>
+                    <select id="cat-period" onchange="fetchAnalytics()" class="h-8 bg-secondary border border-border rounded-md px-2 text-xs font-medium outline-none hover:bg-accent transition-colors">
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                    </select>
+                </div>
+                <div id="top-categories-meta" class="text-[10px] text-muted-foreground font-medium uppercase tracking-widest px-1"></div>
+                <div id="top-categories-list" class="space-y-2"></div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex items-center justify-between px-1">
+                    <h2 class="text-xl font-semibold flex items-center gap-2">
+                        <i class="fas fa-trophy text-orange-500"></i> Top Items
+                    </h2>
+                    <select id="item-period" onchange="fetchAnalytics()" class="h-8 bg-secondary border border-border rounded-md px-2 text-xs font-medium outline-none hover:bg-accent transition-colors">
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                    </select>
+                </div>
+                <div id="top-items-meta" class="text-[10px] text-muted-foreground font-medium uppercase tracking-widest px-1"></div>
+                <div id="top-items-list" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function fetchAnalytics() {
+            const catPeriod = document.getElementById('cat-period').value;
+            const itemPeriod = document.getElementById('item-period').value;
+
+            try {
+                const catRes = await fetch(`/api/analytics/top-categories?period=${catPeriod}`);
+                if (!catRes.ok) {
+                    throw new Error(`Categories error: ${catRes.status}`);
+                }
+                const catData = await catRes.json();
+                const catList = Array.isArray(catData.data) ? catData.data : [];
+                const catMeta = document.getElementById('top-categories-meta');
+                catMeta.innerText = catList.length ? `Latest ${catPeriod}: ${catList[0].day || catList[0].week || ''}` : `No ${catPeriod} data yet`;
+                document.getElementById('top-categories-list').innerHTML = catList.length ? catList.map(c => `
+                    <div class="flex items-center justify-between p-3 rounded-lg border border-border bg-card/50 hover:bg-accent/50 transition-all">
+                        <div class="flex items-center gap-3">
+                            <span class="text-xs font-bold text-muted-foreground w-4">#${c.rank}</span>
+                            <span class="text-sm font-semibold uppercase tracking-tight">${c.item_category}</span>
+                        </div>
+                        <div class="flex flex-col items-end">
+                            <span class="text-xs font-bold text-blue-500">${Math.round(c.total_score)}</span>
+                            <span class="text-[9px] text-muted-foreground uppercase font-medium">Score</span>
+                        </div>
+                    </div>
+                `).join('') : `<div class="p-3 rounded-lg border border-border bg-card/50 text-sm text-muted-foreground">No data available</div>`;
+
+                const itemRes = await fetch(`/api/analytics/top-items?period=${itemPeriod}`);
+                if (!itemRes.ok) {
+                    throw new Error(`Items error: ${itemRes.status}`);
+                }
+                const itemData = await itemRes.json();
+                const itemList = Array.isArray(itemData.data) ? itemData.data : [];
+                const itemMeta = document.getElementById('top-items-meta');
+                itemMeta.innerText = itemList.length ? `Latest ${itemPeriod}: ${itemList[0].day || itemList[0].week || ''}` : `No ${itemPeriod} data yet`;
+                document.getElementById('top-items-list').innerHTML = itemList.length ? itemList.map(it => `
+                    <div class="flex items-center justify-between p-3 rounded-lg border border-border bg-card/50 hover:bg-accent/50 transition-all">
+                        <div class="flex items-center gap-3">
+                            <span class="text-xs font-bold text-muted-foreground w-4">#${it.rank}</span>
+                            <div class="flex flex-col">
+                                <span class="text-sm font-semibold">${it.item_id}</span>
+                                <span class="text-[10px] text-muted-foreground uppercase">${it.item_category}</span>
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-end">
+                            <div class="flex items-center gap-1">
+                                <span class="text-xs font-bold text-orange-500">${Number(it.avg_rating).toFixed(1)}</span>
+                                <i class="fas fa-star text-[9px] text-orange-500"></i>
+                            </div>
+                            <span class="text-[9px] text-muted-foreground uppercase font-medium">${it.total_events} Events</span>
+                        </div>
+                    </div>
+                `).join('') : `<div class="p-3 rounded-lg border border-border bg-card/50 text-sm text-muted-foreground">No data available</div>`;
+
+                document.getElementById('refresh-meta').innerText = `Last refresh: ${new Date().toLocaleTimeString([], { timeZone: 'Asia/Tehran' })}`;
+            } catch (e) {
+                console.error(e);
+                document.getElementById('refresh-meta').innerText = 'Analytics error';
+            }
+        }
+
+        fetchAnalytics();
+        setInterval(fetchAnalytics, 60000);
+    </script>
+</body>
+</html>

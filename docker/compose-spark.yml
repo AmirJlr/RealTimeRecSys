@@ -33,6 +33,8 @@ services:
     ports:
       - "9081:8081"  # Spark worker UI
     command: bin/spark-class org.apache.spark.deploy.worker.Worker --webui-port 8081 --cores 2 --memory 2G spark://spark-master:7077
+    environment:
+      - TZ=Asia/Tehran
     volumes:
       - ../spark/notebooks:/opt/spark/notebooks
       - ../spark/data:/opt/spark/data

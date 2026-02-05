@@ -131,7 +131,7 @@ with DAG(
                 revenue,
                 processed_at
             FROM {CLICKHOUSE_DB}.daily_item_stats
-            WHERE processed_at > toDateTime('{last_sync}')
+            WHERE processed_at > toDateTime('{last_sync}', 'Asia/Tehran')
             ORDER BY processed_at
             """
         )
@@ -201,7 +201,7 @@ with DAG(
                 revenue,
                 processed_at
             FROM {CLICKHOUSE_DB}.weekly_item_stats
-            WHERE processed_at > toDateTime('{last_sync}')
+            WHERE processed_at > toDateTime('{last_sync}', 'Asia/Tehran')
             ORDER BY processed_at
             """
         )
@@ -271,7 +271,7 @@ with DAG(
                 revenue,
                 processed_at
             FROM {CLICKHOUSE_DB}.monthly_item_stats
-            WHERE processed_at > toDateTime('{last_sync}')
+            WHERE processed_at > toDateTime('{last_sync}', 'Asia/Tehran')
             ORDER BY processed_at
             """
         )

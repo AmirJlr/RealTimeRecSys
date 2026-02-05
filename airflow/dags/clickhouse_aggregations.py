@@ -72,7 +72,7 @@ with DAG(
             avg_price Float64,
             revenue Float64,
 
-            processed_at DateTime
+            processed_at DateTime('Asia/Tehran')
         )
         ENGINE = MergeTree
         PARTITION BY day
@@ -101,7 +101,7 @@ with DAG(
             avg_price Float64,
             revenue Float64,
 
-            processed_at DateTime
+            processed_at DateTime('Asia/Tehran')
         )
         ENGINE = MergeTree
         PARTITION BY week
@@ -130,7 +130,7 @@ with DAG(
             avg_price Float64,
             revenue Float64,
 
-            processed_at DateTime
+            processed_at DateTime('Asia/Tehran')
         )
         ENGINE = MergeTree
         PARTITION BY month
@@ -147,11 +147,18 @@ with DAG(
     def daily_aggregations():
         client = get_client()
 
+        latest_day = client.execute(
+            f"SELECT max(toDate(event_time)) FROM {CH_DB}.raw_events"
+        )[0][0]
+        if not latest_day:
+            print("⚠️ No raw_events found; skipping daily aggregation")
+            return
+
         # Idempotent: delete data for the day before inserting
         client.execute(
             f"""
         ALTER TABLE {CH_DB}.daily_item_stats
-        DELETE WHERE day = yesterday()
+        DELETE WHERE day = toDate('{latest_day}')
         """
         )
 
@@ -176,16 +183,15 @@ with DAG(
             avgIf(base_price, base_price IS NOT NULL)   AS avg_price,
             sumIf(final_price, event_type = 'purchase') AS revenue,
 
-            now() AS processed_at
+            now('Asia/Tehran') AS processed_at
         FROM {CH_DB}.raw_events
-        WHERE event_time >= yesterday()
-          AND event_time < today()
+        WHERE toDate(event_time) = toDate('{latest_day}')
         GROUP BY
             day, item_id, item_category, item_brand
         """
         )
 
-        print("✅ Daily aggregation completed")
+        print(f"✅ Daily aggregation completed for {latest_day}")
 
     # -----------------------------
     # Weekly aggregation
@@ -194,11 +200,22 @@ with DAG(
     def weekly_aggregations():
         client = get_client()
 
-        # هفته جاری (از دوشنبه یا یکشنبه بسته به تنظیم ClickHouse)
+        latest_day = client.execute(
+            f"SELECT max(toDate(event_time)) FROM {CH_DB}.raw_events"
+        )[0][0]
+        if not latest_day:
+            print("⚠️ No raw_events found; skipping weekly aggregation")
+            return
+
+        latest_week = client.execute(
+            f"SELECT toStartOfWeek(toDate('{latest_day}'))"
+        )[0][0]
+
+        # Current week (start day depends on ClickHouse settings)
         client.execute(
             f"""
         ALTER TABLE {CH_DB}.weekly_item_stats
-        DELETE WHERE week = toStartOfWeek(yesterday())
+        DELETE WHERE week = toDate('{latest_week}')
         """
         )
 
@@ -222,15 +239,15 @@ with DAG(
             avgIf(base_price, base_price IS NOT NULL)   AS avg_price,
             sumIf(final_price, event_type = 'purchase') AS revenue,
 
-            now() AS processed_at
+            now('Asia/Tehran') AS processed_at
         FROM {CH_DB}.raw_events
-        WHERE event_time >= toStartOfWeek(yesterday())
+        WHERE toStartOfWeek(event_time) = toDate('{latest_week}')
         GROUP BY
             week, item_id, item_category, item_brand
         """
         )
 
-        print("✅ Weekly aggregation completed")
+        print(f"✅ Weekly aggregation completed for {latest_week}")
 
     # -----------------------------
     # Monthly aggregation
@@ -239,10 +256,21 @@ with DAG(
     def monthly_aggregations():
         client = get_client()
 
+        latest_day = client.execute(
+            f"SELECT max(toDate(event_time)) FROM {CH_DB}.raw_events"
+        )[0][0]
+        if not latest_day:
+            print("⚠️ No raw_events found; skipping monthly aggregation")
+            return
+
+        latest_month = client.execute(
+            f"SELECT toStartOfMonth(toDate('{latest_day}'))"
+        )[0][0]
+
         client.execute(
             f"""
         ALTER TABLE {CH_DB}.monthly_item_stats
-        DELETE WHERE month = toStartOfMonth(today())
+        DELETE WHERE month = toDate('{latest_month}')
         """
         )
 
@@ -266,15 +294,15 @@ with DAG(
             avgIf(base_price, base_price IS NOT NULL)   AS avg_price,
             sumIf(final_price, event_type = 'purchase') AS revenue,
 
-            now() AS processed_at
+            now('Asia/Tehran') AS processed_at
         FROM {CH_DB}.raw_events
-        WHERE event_time >= toStartOfMonth(today())
+        WHERE toStartOfMonth(event_time) = toDate('{latest_month}')
         GROUP BY
             month, item_id, item_category, item_brand
         """
         )
 
-        print("✅ Monthly aggregation completed")
+        print(f"✅ Monthly aggregation completed for {latest_month}")
 
     # -----------------------------
     # Cleanup old raw data (optional but recommended)
@@ -286,7 +314,7 @@ with DAG(
         client.execute(
             f"""
         ALTER TABLE {CH_DB}.raw_events
-        DELETE WHERE event_time < today() - INTERVAL 30 DAY
+        DELETE WHERE event_time < today('Asia/Tehran') - INTERVAL 30 DAY
         """
         )
 

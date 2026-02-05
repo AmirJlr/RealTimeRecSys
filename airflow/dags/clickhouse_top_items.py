@@ -27,7 +27,7 @@ def get_client():
 with DAG(
     dag_id="clickhouse_serving_top_tables",
     start_date=datetime(2026, 1, 1),
-    schedule="0 3 * * *",  # هر روز ساعت ۳ صبح (بعد از batch aggregation)
+    schedule="0 3 * * *",  # Every day at 3AM (after batch aggregation)
     catchup=False,
     tags=["clickhouse", "serving", "dashboard", "recommender"],
     default_args={
@@ -57,7 +57,7 @@ with DAG(
             total_events UInt64,
             unique_users UInt64,
             avg_rating Float64,
-            processed_at DateTime
+            processed_at DateTime('Asia/Tehran')
         )
         ENGINE = MergeTree
         PARTITION BY day
@@ -79,7 +79,7 @@ with DAG(
             total_events UInt64,
             unique_users UInt64,
             avg_rating Float64,
-            processed_at DateTime
+            processed_at DateTime('Asia/Tehran')
         )
         ENGINE = MergeTree
         PARTITION BY week
@@ -99,7 +99,7 @@ with DAG(
             total_events UInt64,
             unique_users UInt64,
             avg_rating Float64,
-            processed_at DateTime
+            processed_at DateTime('Asia/Tehran')
         )
         ENGINE = MergeTree
         PARTITION BY day
@@ -119,7 +119,7 @@ with DAG(
             total_events UInt64,
             unique_users UInt64,
             avg_rating Float64,
-            processed_at DateTime
+            processed_at DateTime('Asia/Tehran')
         )
         ENGINE = MergeTree
         PARTITION BY week
@@ -136,10 +136,17 @@ with DAG(
     def refresh_daily_top_items():
         client = get_client()
 
+        latest_day = client.execute(
+            f"SELECT max(day) FROM {CH_DB}.daily_item_stats"
+        )[0][0]
+        if not latest_day:
+            print("⚠️ No daily_item_stats found; skipping daily top items")
+            return
+
         client.execute(
             f"""
         ALTER TABLE {CH_DB}.daily_top_items
-        DELETE WHERE day = yesterday()
+        DELETE WHERE day = toDate('{latest_day}')
         """
         )
 
@@ -155,7 +162,7 @@ with DAG(
             total_events,
             unique_users,
             avg_rating,
-            now() AS processed_at
+            now('Asia/Tehran') AS processed_at
         FROM (
             SELECT
                 day,
@@ -168,14 +175,14 @@ with DAG(
                 unique_users,
                 avg_rating
             FROM {CH_DB}.daily_item_stats
-            WHERE day = yesterday()
+            WHERE day = toDate('{latest_day}')
             ORDER BY total_score DESC
             LIMIT 10
         )
         """
         client.execute(query)
 
-        print("Daily Top Items refreshed")
+        print(f"Daily Top Items refreshed for {latest_day}")
 
     # -------------------------------------------------
     # Weekly Top Items
@@ -184,10 +191,17 @@ with DAG(
     def refresh_weekly_top_items():
         client = get_client()
 
+        latest_week = client.execute(
+            f"SELECT max(week) FROM {CH_DB}.weekly_item_stats"
+        )[0][0]
+        if not latest_week:
+            print("⚠️ No weekly_item_stats found; skipping weekly top items")
+            return
+
         client.execute(
             f"""
         ALTER TABLE {CH_DB}.weekly_top_items
-        DELETE WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
+        DELETE WHERE week = toDate('{latest_week}')
         """
         )
 
@@ -203,7 +217,7 @@ with DAG(
             total_events,
             unique_users,
             avg_rating,
-            now() AS processed_at
+            now('Asia/Tehran') AS processed_at
         FROM (
             SELECT
                 week,
@@ -216,14 +230,14 @@ with DAG(
                 unique_users,
                 avg_rating
             FROM {CH_DB}.weekly_item_stats
-            WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
+            WHERE week = toDate('{latest_week}')
             ORDER BY total_score DESC
             LIMIT 10
         )
         """
         client.execute(query)
 
-        print("Weekly Top Items refreshed")
+        print(f"Weekly Top Items refreshed for {latest_week}")
 
     # -------------------------------------------------
     # Daily Top Categories
@@ -232,10 +246,17 @@ with DAG(
     def refresh_daily_top_categories():
         client = get_client()
 
+        latest_day = client.execute(
+            f"SELECT max(day) FROM {CH_DB}.daily_item_stats"
+        )[0][0]
+        if not latest_day:
+            print("⚠️ No daily_item_stats found; skipping daily top categories")
+            return
+
         client.execute(
             f"""
         ALTER TABLE {CH_DB}.daily_top_categories
-        DELETE WHERE day = yesterday()
+        DELETE WHERE day = toDate('{latest_day}')
         """
         )
 
@@ -249,7 +270,7 @@ with DAG(
             total_events,
             unique_users,
             avg_rating,
-            now() AS processed_at
+            now('Asia/Tehran') AS processed_at
         FROM (
             SELECT
                 day,
@@ -259,7 +280,7 @@ with DAG(
                 MAX(unique_users) AS unique_users,
                 AVG(avg_rating) AS avg_rating
             FROM {CH_DB}.daily_item_stats
-            WHERE day = yesterday()
+            WHERE day = toDate('{latest_day}')
             GROUP BY day, item_category
             ORDER BY total_score DESC
             LIMIT 10
@@ -267,7 +288,7 @@ with DAG(
         """
         client.execute(query)
 
-        print("Daily Top Categories refreshed")
+        print(f"Daily Top Categories refreshed for {latest_day}")
 
     # -------------------------------------------------
     # Weekly Top Categories
@@ -276,10 +297,17 @@ with DAG(
     def refresh_weekly_top_categories():
         client = get_client()
 
+        latest_week = client.execute(
+            f"SELECT max(week) FROM {CH_DB}.weekly_item_stats"
+        )[0][0]
+        if not latest_week:
+            print("⚠️ No weekly_item_stats found; skipping weekly top categories")
+            return
+
         client.execute(
             f"""
         ALTER TABLE {CH_DB}.weekly_top_categories
-        DELETE WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
+        DELETE WHERE week = toDate('{latest_week}')
         """
         )
 
@@ -293,7 +321,7 @@ with DAG(
             total_events,
             unique_users,
             avg_rating,
-            now() AS processed_at
+            now('Asia/Tehran') AS processed_at
         FROM (
             SELECT
                 week,
@@ -303,7 +331,7 @@ with DAG(
                 MAX(unique_users) AS unique_users,
                 AVG(avg_rating) AS avg_rating
             FROM {CH_DB}.weekly_item_stats
-            WHERE week = toStartOfWeek(today() - INTERVAL 1 WEEK)
+            WHERE week = toDate('{latest_week}')
             GROUP BY week, item_category
             ORDER BY total_score DESC
             LIMIT 10
@@ -311,7 +339,7 @@ with DAG(
         """
         client.execute(query)
 
-        print("Weekly Top Categories refreshed")
+        print(f"Weekly Top Categories refreshed for {latest_week}")
 
     # -------------------------------------------------
     # DAG Graph

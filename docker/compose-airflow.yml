@@ -49,6 +49,8 @@ services:
       POSTGRES_USER: airflow
       POSTGRES_PASSWORD: airflow
       POSTGRES_DB: airflow
+      TZ: Asia/Tehran
+      PGTZ: Asia/Tehran
     ports:
       - "5432:5432"
     volumes:
